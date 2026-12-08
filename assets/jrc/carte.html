@@ -1,0 +1,1375 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Module Joueur JRC</title><style>.mcap{display:none!important}@media (max-width:560px){.stat .v{font-size:20px!important}.stats{align-items:flex-end}}@media (min-width:561px){.vset{top:4px!important}#stats{top:var(--vset-h,44px)!important}}</style><style>@media (max-width:560px){body > header{display:none}}</style><script>window.FIG_A = () => innerWidth <= 560 ? 1.1 : .75;</script><script>window.LBL_U = () => { if (innerWidth > 560) return 0; const s = document.getElementById("fig"); return s && s.clientWidth && s.viewBox.baseVal.width ? s.viewBox.baseVal.width / s.clientWidth : 0; };</script></head><body>
+<script>
+/* ============================================================
+   Colorfigures core: projection, shapes, shading, ink, labels, page shell.
+   A figure page includes this file (scripts/build.py inlines it), then calls mountFigure({...}).
+   See SKILL.md for the drawing contract and conventions.
+   One fixed view (front-left-top) and one fixed light (from above, behind the viewer's right shoulder: the front is lit,
+   the left side is in shade, and cast shadows fall toward the lower left of the screen).
+   ============================================================ */
+
+/* ---------- palettes ---------- */
+const PALS = {
+  mustard: { l:'#f4b829', m:'#d49c1f', d:'#4e4a18' },
+  tomato:  { l:'#ef6a4c', m:'#cf5038', d:'#4a2219' },
+  mint:    { l:'#93d3b0', m:'#71b693', d:'#1f4034' },
+  cobalt:  { l:'#76a0e2', m:'#5a82c6', d:'#1c2948' },
+  blush:   { l:'#f3a6bb', m:'#d8869c', d:'#4b2430' },
+};
+const METAL   = { l:'#eef0f0', m:'#c6ccce', d:'#8f989b' };
+const CLEAR   = { l:'#e4f2f4', m:'#c4dfe4', d:'#97b9c0' };
+const CERAMIC = { l:'#fbfaf3', m:'#e3e0d2', d:'#bdb8a6' };
+const DARK    = { l:'#55504a', m:'#3d3935', d:'#272421' };
+const INK = '#231e16';
+const SHADOW = '#41538f';
+
+/* ---------- projection (x = depth toward viewer-right, y = toward viewer-left, z = up) ---------- */
+const C = Math.cos(Math.PI/6), S = Math.sin(Math.PI/6);
+let OX = 0, OY = 0;
+/* Free orthographic camera (internal names start with CAM_ / cam so they never clash with a figure's own names). YAW turns the viewer around the vertical axis (45° = the classic front-left view),
+   PITCH is how far it looks down (35.26° = true isometric). At the defaults P() is exactly the old isometric
+   projection, so every figure drawn for it still lines up. Drag the figure to orbit; double-click to reset.
+   rotV(n) maps a world direction into the default view's frame, so vis / tone / any "sum of rotV > 0" test keep
+   working at every angle: the viewer is always (1,1,1) and the light stays put relative to the viewer. */
+let VIEW = 0, RC = [0, 0], RCZ = 0;
+const VIEW_NAMES = ['front', 'left side', 'back', 'right side'];
+const TURNS = [0, 2];
+const YAW0 = 45, PITCH0 = Math.atan(1/Math.SQRT2) * 180/Math.PI, CAM_K = Math.sqrt(1.5);
+let YAW = YAW0, PITCH = PITCH0, CAM_R, CAM_U, CAM_V, CAM_D;                       // right, up, toward viewer, screen-down
+const camBasis = (yaw, pitch) => { const t = yaw*Math.PI/180, p = pitch*Math.PI/180, ct = Math.cos(t), st = Math.sin(t), cp = Math.cos(p), sp2 = Math.sin(p);
+  return { R:[st,-ct,0], U:[-sp2*ct,-sp2*st,cp], V:[cp*ct,cp*st,sp2] }; };
+const CAM_B0 = camBasis(YAW0, PITCH0);
+// CAM_LIM: how far (deg) the camera may turn either side of the front view; null = all the way round (set per figure)
+let CAM_LIM = null;
+function setCam(yaw, pitch){ YAW = CAM_LIM == null ? yaw : Math.max(YAW0 - CAM_LIM, Math.min(YAW0 + CAM_LIM, yaw));
+  PITCH = CAM_LIM == null ? Math.max(6, Math.min(78, pitch)) : Math.max(15, Math.min(62, pitch)); const b = camBasis(YAW, PITCH); CAM_R = b.R; CAM_U = b.U; CAM_V = b.V; CAM_D = CAM_U.map(v => -v); }
+setCam(YAW0, PITCH0);
+const camDot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const rotV = n => { const r = camDot(n,CAM_R), u = camDot(n,CAM_U), v = camDot(n,CAM_V); return [0,1,2].map(i => CAM_B0.R[i]*r + CAM_B0.U[i]*u + CAM_B0.V[i]*v); };
+// the light's ground direction turns with the viewer's yaw only (shadows always fall toward the lower left of the screen)
+const yawTurn = ([x,y]) => { const t = (YAW - YAW0)*Math.PI/180, c = Math.cos(t), s = Math.sin(t); return [x*c - y*s, x*s + y*c]; };
+const rotXY = (x,y) => [x, y];                                                // kept for old callers
+const P0 = (x,y,z) => [(x-y)*C + OX, (x+y)*S - z + OY];                       // raw iso
+const P  = (x,y,z) => { const q = [x-RC[0], y-RC[1], z-RCZ];
+  return [CAM_K*camDot(q,CAM_R) + (RC[0]-RC[1])*C + OX, CAM_K*camDot(q,CAM_D) + (RC[0]+RC[1])*S - RCZ + OY]; };
+const Dv = (x,y,z) => [CAM_K*camDot([x,y,z],CAM_R), CAM_K*camDot([x,y,z],CAM_D)];
+// distance toward the viewer: draw parts with smaller depth first
+const depthOf = p => camDot(p, CAM_V);
+// sort [{at:[x,y,z], svg}] back-to-front for the current camera. A part may also give box:[[x0,y0,z0],[x1,y1,z1]]:
+// when two boxes are separated along x, y or z, the one on the viewer's side goes last (a centre point alone gets long
+// or wrapping parts wrong: a pole beside a row of keys, a spout reaching past a cup).
+const boxMid = b => [0,1,2].map(k => (b[0][k] + b[1][k]) / 2);
+const sepOrder = (p, q) => { if (!p.box || !q.box) return 0;
+  for (let k = 0; k < 3; k++){ if (p.box[1][k] <= q.box[0][k] + 1e-6) return CAM_V[k] >= 0 ? -1 : 1; if (q.box[1][k] <= p.box[0][k] + 1e-6) return CAM_V[k] >= 0 ? 1 : -1; }
+  return 0; };
+const byDepth = parts => parts.filter(Boolean).sort((p,q) => sepOrder(p,q) || (depthOf(p.at || boxMid(p.box)) - depthOf(q.at || boxMid(q.box)))).map(p => p.svg).join('');
+// the half of a vertical ring that faces the viewer / is turned away, as [from, to] angles in degrees (0 = +x, 90 = +y)
+const nearHalf = () => [YAW - 90, YAW + 90], farHalf = () => [YAW + 90, YAW + 270];
+// an open container (cup, bin, cone, drum) between two rings: far inner wall, then its contents, then the near outer wall
+const openShell = (A, B, colour, contents = '') => loft(A, B, colour, true) + contents + loft(A, B, colour);
+const f  = v => v.toFixed(1);
+const pd = (pts, close=true) => 'M' + pts.map(p => { const q = P(p[0],p[1],p[2]); return f(q[0])+' '+f(q[1]); }).join('L') + (close ? 'Z' : '');
+const sp = pts => 'M' + pts.map(q => f(q[0])+' '+f(q[1])).join('L') + 'Z';
+
+/* ---------- 2D shapes in a plane's (u,v) coords (v up), mapped to 3D by a plane ---------- */
+const arcUV  = (cu,cv,r,a0,a1,n=7) => { const o=[]; for (let i=0;i<=n;i++){ const a=(a0+(a1-a0)*i/n)*Math.PI/180; o.push([cu+r*Math.cos(a), cv+r*Math.sin(a)]); } return o; };
+const rrUV   = (u0,v0,u1,v1,r,n=7) => r <= 0 ? rectUV(u0,v0,u1,v1) : [...arcUV(u1-r,v0+r,r,-90,0,n), ...arcUV(u1-r,v1-r,r,0,90,n), ...arcUV(u0+r,v1-r,r,90,180,n), ...arcUV(u0+r,v0+r,r,180,270,n)];
+const rectUV = (u0,v0,u1,v1) => [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
+const ellUV  = (cu,cv,ru,rv,n=24) => Array.from({length:n}, (_,i) => { const a=i/n*2*Math.PI; return [cu+ru*Math.cos(a), cv+rv*Math.sin(a)]; });
+const PX = x => ([u,v]) => [x,u,v];      // front-facing plane x = const   (u = y, v = z)
+const PY = y => ([u,v]) => [u,y,v];      // side plane y = const           (u = x, v = z)
+const PZ = z => ([u,v]) => [u,v,z];      // horizontal plane z = const     (u = x, v = y)
+const on = (plane, uv) => uv.map(plane);
+
+/* ---------- vectors + shading ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{ const l=Math.hypot(...a)||1; return a.map(v=>v/l); };
+const avg=ps=>ps.reduce((s,p)=>[s[0]+p[0]/ps.length,s[1]+p[1]/ps.length,s[2]+p[2]/ps.length],[0,0,0]);
+const vis = n => { const r = rotV(n); return r[0]+r[1]+r[2] > 1e-6; };   // viewer looks from (+1,+1,+1) after the turn
+const facing = vis;                                                       // readable alias: is this face toward the viewer?
+const SHADOW_K = 0.85, AZ_MIN = 20, AZ_MAX = 160;
+// cast shadows are drawn shorter than the shading light implies (0.45 × height instead of 0.85 ×): long shadows of tall
+// parts on thin supports (a lamp shade, a fan head) land far from the object and read as separate blobs
+const SHADOW_LEN = 0.45;
+let L = [0,0,1], SH = [0,0];
+function setLight(deg){ const a=deg*Math.PI/180; SH=[SHADOW_K*Math.cos(a), SHADOW_K*Math.sin(a)]; L=norm([-SH[0],-SH[1],1]); }
+const LIN = norm([.6,.2,1]);                       // fixed light for interiors / small props
+// Three flat tones, but blended across a narrow band at each step, so a face that turns past a threshold while the
+// figure rotates fades between tones instead of snapping (at rest almost every face still sits on a pure tone).
+const SOFT = .18;
+const step3 = (d, hi, lo, m) => { const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a)/(b - a))); return k*k*(3 - 2*k); };
+  const a = ss(hi - SOFT, hi + SOFT, d), b = ss(lo - SOFT, lo + SOFT, d);
+  return a >= 1 ? m.l : b <= 0 ? m.d : a > 0 ? mix(m.m, m.l, a) : b < 1 ? mix(m.d, m.m, b) : m.m; };
+const tone  = (n,m) => step3(dot(rotV(n),L),   -.15, -.45, m);   // exterior, follows the sun
+const toneI = (n,m) => step3(dot(rotV(n),LIN),  .6,   .05, m);   // interior / props
+const mix = (a,b,t) => '#' + [1,3,5].map(i => Math.round(parseInt(a.substr(i,2),16)*(1-t) + parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+const matOf = hex => ({ l:hex, m:mix(hex,'#000000',.16), d:mix(hex,'#000000',.42) });
+const ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+/* ---------- drawing primitives (all return SVG strings) ---------- */
+const ink   = (d,w=1.0) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const fill  = (d,c,extra='') => `<path d="${d}" fill="${c}" ${extra}/>`;
+const face  = (d,c) => `<path d="${d}" fill="${c}" stroke="${c}" stroke-width=".7" stroke-linejoin="round"/>`;
+const shape = (pts,c,w=.9) => fill(pd(pts),c) + (w ? ink(pd(pts),w) : '');
+const line  = (pts,w=.9) => ink(pd(pts,false),w);
+// Loft between two rings of equal length (closed). colour(n) picks each strip's fill; flip = seen from inside.
+function loft(A, B, colour, flip=false){
+  const n=A.length, cen=avg(A.concat(B)); let s='';
+  for (let i=0;i<n;i++){
+    const a0=A[i], a1=A[(i+1)%n], b1=B[(i+1)%n], b0=B[i];
+    let nr = norm(cross(sub(a1,a0), sub(b0,a0)));
+    if (!isFinite(nr[0])) continue;
+    if (dot(nr, sub(avg([a0,a1,b1,b0]), cen)) < 0) nr = nr.map(v=>-v);
+    if (flip) nr = nr.map(v=>-v);
+    if (vis(nr)) s += face(pd([a0,a1,b1,b0]), colour(nr));
+  }
+  return s;
+}
+function hull(pts){
+  pts = pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]); const lo=[], up=[];
+  for (const p of pts){ while(lo.length>=2 && cr(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); }
+  for (const p of pts.reverse()){ while(up.length>=2 && cr(up[up.length-2],up[up.length-1],p)<=0) up.pop(); up.push(p); }
+  lo.pop(); up.pop(); return lo.concat(up);
+}
+// Silhouette ink, weighted by how thick the part is on screen (like a hand inker): the w you pass is the most it gets.
+// Thickness = 2 × area / perimeter of the outline (a rod's diameter, about half a box's width), as a share of the
+// frame width. A long thin rod, a handle or a knob stays light (~1–1.5); a grinder, kettle or machine body gets the
+// heavy ~2.4–2.8. Thin parts stay thin and parts keep air between them.
+const hullInk = (pts3, w=1.4) => { const h = hull(pts3.map(p=>P(...p))); let a = 0, per = 0;
+  for (let i = 0; i < h.length; i++){ const p = h[i], q = h[(i+1) % h.length]; a += p[0]*q[1] - q[0]*p[1]; per += Math.hypot(q[0]-p[0], q[1]-p[1]); }
+  const thick = per ? Math.abs(a) / per / (INK_K * INK_REF_VB) : 0;
+  return ink(sp(h), Math.min(w, .9 + 20*thick)); };
+// Axis-aligned box: three visible faces, shaded, each outlined. shade = tone (sunlit) or toneI (interior).
+function box(x0,y0,z0,x1,y1,z1,m,shade=toneI,w=.9){
+  // all six faces, drawn only when they face the viewer (sides first, then top) — correct in every VIEW
+  const F = [
+    [[0,1,0],  [[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]]],
+    [[1,0,0],  [[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]]],
+    [[0,-1,0], [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]],
+    [[-1,0,0], [[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]]],
+    [[0,0,1],  [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]] ];
+  return F.filter(([n]) => vis(n)).map(([n,q]) => shape(q, shade(n,m), w)).join('');
+}
+// Rounded-profile extrusion: profile (u=y, v=z) swept along x from x0 to x1. Body of most machines.
+function extrude(profileUV, x0, x1, m, shade=tone){ return loft(on(PX(x0),profileUV), on(PX(x1),profileUV), n=>shade(n,m)); }
+// Vertical cylinder (axis z) centred (x,y), radius r from z0 to z1, with top cap.
+function cyl(x,y,z0,z1,r,m,shade=toneI,w=1.2,n=24){
+  const A=on(PZ(z0),ellUV(x,y,r,r,n)), B=on(PZ(z1),ellUV(x,y,r,r,n));
+  return loft(A,B,nr=>shade(nr,m)) + fill(pd(B),shade([0,0,1],m)) + hullInk([...A,...B],w) + ink(pd(B),w*.8);
+}
+// Cylinder lying along x (e.g. a knob or dial sticking out of a front face): centred (y,z), from x0 to x1.
+function cylX(x0,x1,y,z,r,m,shade=toneI,w=1.1,n=20){
+  const A=on(PX(x0),ellUV(y,z,r,r,n)), B=on(PX(x1),ellUV(y,z,r,r,n));
+  // cap on whichever end faces the viewer (the +x end in VIEW 0)
+  const capB = vis([1,0,0]), cap = capB ? B : A, cn = capB ? [1,0,0] : [-1,0,0];
+  return loft(A,B,nr=>shade(nr,m)) + (vis(cn) ? fill(pd(cap),shade(cn,m)) : '') + hullInk([...A,...B],w) + (vis(cn) ? ink(pd(cap),w*.8) : '');
+}
+// Cylinder between any two 3D points a and b (a lamp arm, a rod, a pipe at an angle, a handle bar), radius r.
+// The end facing the viewer gets a cap. For a tapered part (a cone, a lamp shade) pass r1 for the radius at b.
+function rod(a, b, r, m, shade=toneI, w=1, r1=r, n=16){
+  const d = norm(sub(b, a)), u = norm(cross(d, Math.abs(d[2]) < .9 ? [0,0,1] : [1,0,0])), v = cross(d, u);
+  const ring = (p, rr) => Array.from({length:n}, (_,i) => { const t = i/n*2*Math.PI, c = Math.cos(t)*rr, s2 = Math.sin(t)*rr;
+    return [p[0] + u[0]*c + v[0]*s2, p[1] + u[1]*c + v[1]*s2, p[2] + u[2]*c + v[2]*s2]; });
+  const A = ring(a, r), B = ring(b, r1), capB = vis(d), cap = capB ? B : A, cn = capB ? d : d.map(x => -x);
+  return loft(A, B, nr => shade(nr, m)) + (Math.max(r, r1) > 0 ? fill(pd(cap), shade(cn, m)) + ink(pd(cap), w*.8) : '') + hullInk([...A, ...B], w);
+}
+// Text lying flat on a front plane x = const, centred at (y,z) baseline; reads left-to-right on screen.
+// text sits on a face: if its reading direction comes out mirrored (or edge-on), that face is turned away, so the text is hidden
+const txM = (o, U, V) => (U[0]*V[1] - U[1]*V[0]) <= .02 * Math.hypot(...U) * Math.hypot(...V) ? `matrix(0 0 0 0 ${f(o[0])} ${f(o[1])})` : `matrix(${U[0].toFixed(4)} ${U[1].toFixed(4)} ${V[0].toFixed(4)} ${V[1].toFixed(4)} ${f(o[0])} ${f(o[1])})`;
+const tx = (x,y,z,str,size,col=INK,weight=700) => { const o=P(x,y,z);
+  return `<text transform="${txM(o, Dv(0,-1,0), Dv(0,0,-1))}" font-size="${size}" fill="${col}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="${weight}" letter-spacing=".04em">${str}</text>`; };
+// Text on a side plane y = const, centred at (x,z).
+const txY = (x,y,z,str,size,col=INK,weight=700) => { const o=P(x,y,z);
+  return `<text transform="${txM(o, Dv(1,0,0), Dv(0,0,-1))}" font-size="${size}" fill="${col}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="${weight}" letter-spacing=".04em">${str}</text>`; };
+// Cast shadow of a set of 3D points (any outline of the object), pushed along the light onto z = 0.
+// the light stays put relative to the viewer, so the shadow is cast in turned coordinates
+// z0: the surface it falls on (a board, a counter); clip it to that surface with clipTo(...) if it could spill off.
+// clip: the 3D outline of the surface it falls on (e.g. boardTop(...)), so it can't spill over the edge.
+const castShadow = (pts3, z0=0, clip=null) => { const k = SHADOW_LEN / SHADOW_K, [sx, sy] = yawTurn(SH);
+  const s = fill(sp(hull(pts3.map(([x,y,z]) => P(x+(z-z0)*sx*k, y+(z-z0)*sy*k, z0)))), SHADOW);
+  return clip ? clipTo(clip, s) : s; };
+// A board for the object to stand on (a tray, a desk top, a counter): a rounded slab from (x0,y0) to (x1,y1), h thick.
+// Draw it first; then castShadow(points, h, boardTop(x0,y0,x1,y1,h,r)) so shadows lie on it and stop at its edge.
+const BOARD = { l:'#e6e1d4', m:'#cfc8b8', d:'#aaa293' }, WOOD = { l:'#d9a86c', m:'#bf8a4f', d:'#8e6236' };
+const boardTop = (x0,y0,x1,y1,h=3,r=5) => on(PZ(h), rrUV(x0,y0,x1,y1,r));
+function board(x0,y0,x1,y1,h=3,r=5,m=BOARD){
+  const A = on(PZ(0), rrUV(x0,y0,x1,y1,r)), B = boardTop(x0,y0,x1,y1,h,r);
+  return loft(A, B, n => toneI(n, m)) + fill(pd(B), m.l) + ink(pd(B), 1) + hullInk([...A, ...B], 1.8);
+}
+// Group helpers: clickable target, clip to an opening.
+const act  = (name, inner, data='') => `<g data-act="${name}" ${data}>${inner}</g>`;
+let _clipN = 0;
+// Part label (for "how does it work" figures): a cream pill with a leader line to a 3D point on the part.
+// dx, dy = where the pill sits, in screen units at the reference zoom (they scale with the figure like stroke widths).
+// on = that part is working right now (the pill turns the accent colour). Labels can be hidden with the Labels switch.
+function tag(p3, dx, dy, text, on=false){
+  // on a phone (LBL_U = drawing units per screen px) the pill is a numbered badge and the names go in a legend under the figure
+  const u = window.LBL_U ? LBL_U() : 0, n = ((window.__ln || (window.__ln = {}))[text] || (__ln[text] = Object.keys(__ln).length + 1));
+  const k = INK_K, [X,Y] = P(...p3), fs = u ? 10*u : 8.6*k, h = u ? 17*u : fs*1.8, w = u ? h*(n > 9 ? 1.3 : 1) : text.length*fs*.62 + fs*1.5, cx = X + dx*k, cy = Y + dy*k;
+  return `<g class="tag${on ? ' on' : ''}" data-n="${n}" data-t="${text}"><path d="M${f(X)} ${f(Y)}L${f(cx)} ${f(cy)}" fill="none" stroke="${INK}" stroke-width="1"/>`
+    + `<circle cx="${f(X)}" cy="${f(Y)}" r="${f(1.3*k)}" fill="${INK}"/>`
+    + `<rect x="${f(cx-w/2)}" y="${f(cy-h/2)}" width="${f(w)}" height="${f(h)}" rx="${f(h/2)}" fill="${on ? 'var(--accent,#f4b829)' : '#fff4d6'}" stroke="${INK}" stroke-width="1.2"/>`
+    + `<text x="${f(cx)}" y="${f(cy+fs*.36)}" font-size="${f(fs)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".04em" fill="${INK}">${u ? n : text}</text></g>`;
+}
+const clipTo = (pts3, inner) => { const id = 'k' + (++_clipN); return `<clipPath id="${id}"><path d="${pd(pts3)}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+
+/* ---------- constant on-screen line weight ----------
+   Stroke widths are written in model units, and each figure is zoomed to fill the frame, so a small
+   object would get fat lines. INK_K rescales every stroke-width (and the wobble/grain filter) so all
+   figures match the reference zoom of the booth / vending machine (viewBox ≈ 585 units wide). */
+const INK_REF_VB = 585;
+let INK_K = 1;
+const inkScale = svg => INK_K === 1 ? svg : svg.replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${(+w * INK_K).toFixed(2)}"`);
+
+/* ---------- page shell ---------- */
+const CORE_CSS = `
+  :root{--paper:#f2efe7;--ink:#231e16;--muted:#857d6e;--rule:#ddd6c8}
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{background-color:var(--paper);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .39  0 0 0 0 .33  .16 0 0 0 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+    overflow-x:hidden;color:var(--ink);font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;display:flex;flex-direction:column;align-items:center;padding:24px 16px 32px}
+  header{width:100%;max-width:760px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  header h1{font-size:13px;font-weight:600;margin:0;letter-spacing:.02em} header span{color:var(--muted)}
+  #fig{width:100%;max-width:760px;height:auto;display:block;margin:4px 0 8px;user-select:none;overflow:visible}
+  #fig{cursor:grab;touch-action:pan-y} #fig.drag{cursor:grabbing} #fig [data-act]{cursor:pointer}
+  #readout, .idea{display:none}   /* status line + big idea are off: the buttons and motion tell the story */
+  .idea{width:100%;max-width:760px;margin:-6px 0 16px;font-size:12.5px;line-height:1.5;text-align:center;color:var(--ink)}
+  .idea strong{letter-spacing:.12em;text-transform:uppercase;font-size:11px;margin-right:8px}
+  #readout{position:relative;min-height:1.4em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;text-align:center;text-shadow:0 0 3px var(--paper),0 0 6px var(--paper),0 0 10px var(--paper)}
+  .stage{position:relative;width:100%;max-width:760px}
+  .actions{position:absolute;top:4px;left:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;z-index:2;max-width:220px}
+  .actions .cap{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 2px}
+  html.nolabels #fig .tag{display:none}
+  .ctl[hidden]{display:none}
+  /* ui.flash(text): a short note under the buttons ("the can is empty — refill it"); the status line itself stays hidden */
+  .toast{position:absolute;left:0;z-index:3;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;background:var(--paper);
+    border:1.5px solid var(--ink);border-radius:8px;padding:4px 9px;box-shadow:2px 2px 0 var(--ink);opacity:0;transition:opacity .2s;pointer-events:none;max-width:240px}
+  .toast.show{opacity:1}
+  .made-with{width:100%;max-width:760px;margin-top:18px;text-align:right;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .made-with a{color:var(--muted);text-decoration:none} .made-with a:hover{color:var(--ink)}
+  .stats{position:absolute;top:4px;right:0;display:flex;flex-direction:column;align-items:flex-end;gap:10px;z-index:2;text-align:right}
+  .stat .k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .stat .v{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .stat.small .v{font-size:20px}
+  .stat .v.bump{animation:bump .35s ease-out}
+  @keyframes bump{0%{transform:scale(1.18)}100%{transform:none}}
+  .stepwrap{position:relative;display:flex;align-items:center;gap:8px}
+  .act{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:999px;padding:5px 14px;cursor:pointer;white-space:nowrap}
+  .act:hover{background:color-mix(in srgb,var(--paper) 92%,var(--ink))}
+  .act .car{margin-left:6px;font-size:10px}
+  .act:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  .chips{display:none;flex-wrap:wrap;gap:6px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink);
+    padding:8px;width:max-content;max-width:min(300px,62vw);position:absolute;left:calc(100% + 10px);top:-4px;z-index:3}
+  .stepwrap.open .chips{display:flex}
+  .chip{white-space:nowrap;font:inherit;font-size:11.5px;font-weight:700;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:8px;padding:4px 8px;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+  .chip:hover{background:var(--accent,#f4b829);transform:translate(-1px,-1px)}
+  .chip.current{background:var(--ink);color:var(--paper)} .chip.current:hover{background:var(--ink);transform:none}
+  .chip.off{opacity:.45} .chip.off:hover{transform:none;background:var(--paper)}
+  
+  @media (max-width:560px){body{padding:14px 12px 24px}header span,.actions .cap{display:none}.actions{flex-direction:row;flex-wrap:wrap;gap:6px}.act{font-size:12px;padding:4px 11px}.stats{position:static;flex-direction:row;justify-content:flex-end;gap:18px;margin-bottom:4px}.actions{position:static;max-width:none;margin:6px 0 4px}.chips{left:0;top:calc(100% + 8px)}}
+  .controls{width:100%;max-width:760px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 28px;border-top:1px solid var(--rule);padding-top:16px}
+  .ctl{display:flex;flex-direction:column;gap:6px}
+  .ctl label{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  input[type=range]{width:100%;accent-color:var(--ink)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{font:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:999px;padding:5px 14px;cursor:pointer}
+  button:hover{background:#0000000d}
+  button[aria-pressed=true]:not(.sw){background:var(--ink);color:var(--paper)}
+  .sw{width:26px;height:26px;padding:0;border-radius:50%} .sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}`;
+
+const filterFor = k => `<filter id="hand" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="${(0.045/k).toFixed(4)}" numOctaves="2" seed="4" result="warp"/>
+  <feDisplacementMap id="wob" in="SourceGraphic" in2="warp" scale="${(2.4*k).toFixed(2)}" xChannelSelector="R" yChannelSelector="G" result="wob"/>
+  <feTurbulence type="fractalNoise" baseFrequency="${(0.9/k).toFixed(4)}" numOctaves="3" seed="11" result="n1"/>
+  <feColorMatrix in="n1" type="matrix" values=".3 0 0 0 .84  .3 0 0 0 .84  .3 0 0 0 .84  0 0 0 0 1" result="grain"/>
+  <feTurbulence type="fractalNoise" baseFrequency="${(0.012/k).toFixed(4)}" numOctaves="2" seed="7" result="n2"/>
+  <feColorMatrix in="n2" type="matrix" values=".3 0 0 0 .85  .3 0 0 0 .85  .3 0 0 0 .85  0 0 0 0 1" result="blot"/>
+  <feBlend in="wob" in2="grain" mode="multiply" result="g1"/><feBlend in="g1" in2="blot" mode="multiply" result="g2"/>
+  <feComposite in="g2" in2="wob" operator="in"/></filter>`;
+
+/* mountFigure({
+     fig:'03', title:'Photo booth', hint:'click the curtain…',
+     size:[W,D,H],                 // bounding box, used to frame the view (shadow range included)
+     palette:'mustard',            // default PALS key
+     state:{...},                  // figure state (st.pal is built in)
+     scene: (st, m) => svgString,  // m = current palette {l,m,d}
+     readout: st => 'text',        // status line under the figure
+     buttons: [{label, onClick(st, ui)}      // listed in the order the user should do them
+               | {label, choices: st => [{label, onClick(st,ui), current?, disabled?, why?}]}],   // opens a picker
+     stats: st => [{label, value, small?}],   // optional: big numbers top-right (credit, change, score)
+     credit: false,                // optional: hide the small "Made with Colorfigures" link
+     acts: { name(st, el, ui){} },  // clicks on act(name, …) groups; el has dataset
+     params(st, q){}               // optional: read URLSearchParams for screenshot states
+   })  -> ui = { st, render, animate(stepFn), flash(text,ms) }
+   animate(step): calls step(dt seconds) every frame and re-renders until step returns false. */
+addEventListener('error', e => { document.documentElement.dataset.errors = (document.documentElement.dataset.errors || '') + ' ' + e.message + ';'; });
+/* The hand-drawn filter's noise never changes, but browsers recompute every feTurbulence each time the drawing changes
+   (on phones SVG filters run on the CPU, so this is most of the cost of a frame). bakeNoise renders each noise layer once
+   into an image and swaps it in: coarse layers as one small image over the whole view (they are smooth, so scaling up
+   is invisible), fine grain as a seamless tile. If anything fails (an old browser), the live filter simply stays. */
+function bakeNoise(svg){
+  const fl = document.getElementById('hand'); if (!fl || typeof Image === 'undefined') return;
+  const NS = 'http://www.w3.org/2000/svg', vb = svg.viewBox.baseVal;
+  const x0 = vb.x - vb.width*.35, y0 = vb.y - vb.height*.35, w0 = vb.width*1.7, h0 = vb.height*1.7;
+  for (const t of [...fl.querySelectorAll('feTurbulence')]){
+    const fq = parseFloat(t.getAttribute('baseFrequency')), oct = +(t.getAttribute('numOctaves') || 1);
+    if (!(fq > 0)) continue;
+    const fine = fq * Math.max(w0, h0) > 80;
+    if (fine) continue;   // fine grain stays live: a repeated tile leaves faint seams on some GPUs
+    const rx = fine ? 0 : x0, ry = fine ? 0 : y0, rw = fine ? 48 / fq : w0, rh = fine ? 48 / fq : h0;
+    const ppu = fq * (fine ? 7 : 5) * Math.pow(2, Math.max(0, oct - 1) * .5), PW = Math.ceil(rw * ppu), PH = Math.ceil(rh * ppu);
+    if (PW * PH > 1200 * 1200) continue;
+    const tb = t.cloneNode(); tb.removeAttribute('result'); if (fine) tb.setAttribute('stitchTiles', 'stitch');
+    const src = `<svg xmlns="${NS}" width="${PW}" height="${PH}" viewBox="${rx} ${ry} ${rw} ${rh}"><filter id="n" filterUnits="userSpaceOnUse" x="${rx}" y="${ry}" width="${rw}" height="${rh}" color-interpolation-filters="sRGB">${tb.outerHTML}</filter><rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" filter="url(#n)"/></svg>`;
+    const img = new Image();
+    img.onload = () => { try {
+      const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      // store the noise's colour values fully opaque: the filter reads its colour channels, and an image with
+      // see-through pixels would be read premultiplied (darker) by some browsers
+      const px = g.getImageData(0, 0, PW, PH); for (let i = 3; i < px.data.length; i += 4) px.data[i] = 255; g.putImageData(px, 0, 0);
+      const url = c.toDataURL('image/png'), res = t.getAttribute('result');
+      const im = document.createElementNS(NS, 'feImage');
+      // a tile must sit inside the filter's region (the drawing's box) or it gets clipped: anchor it at the drawing's
+      // centre, snapped to whole tiles so the grain keeps the same phase as the live noise would
+      let ox = rx, oy = ry;
+      if (fine){ const bb = svg.getElementById ? document.getElementById('art').getBBox() : { x: 0, y: 0, width: 0, height: 0 };
+        ox = Math.floor((bb.x + bb.width/2) / rw) * rw; oy = Math.floor((bb.y + bb.height/2) / rh) * rh; }
+      for (const [k, v] of [['x', ox], ['y', oy], ['width', rw], ['height', rh], ['preserveAspectRatio', 'none']]) im.setAttribute(k, v);
+      im.setAttribute('href', url); im.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+      if (!t.isConnected) return;
+      if (fine){ im.setAttribute('result', res + '_tile'); const tl = document.createElementNS(NS, 'feTile'); tl.setAttribute('in', res + '_tile'); tl.setAttribute('result', res); t.replaceWith(im, tl); }
+      else { im.setAttribute('result', res); t.replaceWith(im); }
+    } catch (e) {} };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  }
+}
+function mountFigure(cfg){
+  document.title = cfg.title;
+  const style = document.createElement('style'); style.textContent = CORE_CSS; document.head.appendChild(style);
+  document.body.innerHTML = `
+    <header><h1>Fig. ${cfg.fig} — ${cfg.title}</h1></header>
+    <div class="stage">
+      ${cfg.buttons && cfg.buttons.length ? `<div class="actions" id="btns"></div>` : ''}
+      ${cfg.stats ? '<div class="stats" id="stats"></div>' : ''}
+      <div class="toast" id="toast" role="status"></div>
+      <svg id="fig" role="img" aria-label="${cfg.title}"><defs id="fdefs"></defs><g id="art" filter="url(#hand)"></g></svg>
+    </div>
+    <div id="readout"></div>
+    ${cfg.idea ? `<p class="idea"><strong>The big idea</strong>${cfg.idea}</p>` : ''}
+    <div class="controls">
+      <div class="ctl"><label for="wb">Hand-drawn wobble</label><input id="wb" type="range" min="0" max="7" step="0.1" value="2.4"></div>
+      <div class="ctl"><label>Colour</label><div class="row" id="pals"></div></div>
+      <div class="ctl"><label>View</label><div class="row"><button id="vreset">Front view</button><button id="vspin" aria-pressed="false">Turntable</button></div></div>
+      <div class="ctl" id="lblctl" hidden><label>Labels</label><div class="row"><button id="lbl" aria-pressed="true">On</button></div></div>
+    </div>
+    ${cfg.credit === false ? '' : '<footer class="made-with"><a href="https://april-zhu.com/colorfigures" target="_blank" rel="noopener">Made with Colorfigures ↗</a></footer>'}`;
+  const st = cfg.state || {};            // kept as the same object, so a figure may hold on to it
+  if (!st.pal) st.pal = cfg.palette || 'mustard';
+  if (st.az == null) st.az = 105;
+  const q = new URLSearchParams(location.search);
+  // a figure turns all the way round only once it has been checked from every side (turn:'full'); otherwise it turns
+  // +-60 deg around the front, where it was drawn. ?free=1 unlocks it for testing.
+  CAM_LIM = cfg.turn === 'full' || q.get('free') === '1' ? null : 60;
+  if (PALS[q.get('pal')]) st.pal = q.get('pal');
+  if (cfg.params) cfg.params(st, q);
+
+  // frame on the object itself: centred, filling ~60% of the width / ~78% of the height of a 4:3 view.
+  // The cast shadow is allowed to spill outside the frame (svg overflow is visible).
+  const [W,D,H] = cfg.size, pts = [];
+  OX = OY = 0; RC = cfg.center || [W/2, D/2]; RCZ = H/2;
+  VIEW = 0; setCam(YAW0, PITCH0);
+  for (const x of [0,W]) for (const y of [0,D]) for (const z of [0,H]) pts.push(P(x,y,z));
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const bw = Math.max(...xs)-Math.min(...xs), bh = Math.max(...ys)-Math.min(...ys);
+  // the object fills ~74% of the width / ~88% of the height, nudged right of centre so the buttons (top left) stay clear
+  // on a phone (FIG_A, from the gallery) the frame grows taller than 4:3, as far as the object needs, so tall machines fill it;
+  // the spare height goes mostly below; the object stays centred (its shadow may run off the edge, by the owner's call)
+  const PA = window.FIG_A ? FIG_A() : .75, A = PA === .75 ? .75 : Math.min(PA, Math.max(.75, bh/.88/(bw/.74)*1.08)), vbW = Math.max(bw/.74, bh/.88/A), vbH = vbW*A;
+  OX = (vbW-bw)/2 + (PA === .75 ? vbW*.06 : 0) - Math.min(...xs); OY = (PA === .75 ? vbH*.04 : (vbH - bh)*.3) - Math.min(...ys);   // sit a little high: shadows fall downward
+  const svg = document.getElementById('fig');
+  svg.setAttribute('viewBox', `0 0 ${f(vbW)} ${f(vbH)}`);
+  INK_K = vbW / INK_REF_VB;
+  document.getElementById('fdefs').innerHTML = filterFor(INK_K);
+  bakeNoise(svg);
+
+  const art = document.getElementById('art'), readout = document.getElementById('readout');
+  const ui = { st };
+  ui.render = () => { _clipN = 0; document.documentElement.style.setProperty('--accent', PALS[st.pal].l); art.innerHTML = inkScale(cfg.scene(st, PALS[st.pal])); if (!ui._flash) readout.textContent = cfg.readout ? cfg.readout(st) : ''; if (ui.drawStats) ui.drawStats(); };
+  // big numbers in the top-right corner (credit, change, score…); a value that changes gets a little bump
+  const statsEl = document.getElementById('stats'), prevStats = {};
+  ui.drawStats = () => { if (!statsEl) return;
+    const list = cfg.stats(st).filter(Boolean), html = list.map(x => `<div class="stat${x.small ? ' small' : ''}"><div class="k">${x.label}</div><div class="v" data-k="${x.label}">${x.value}</div></div>`).join('');
+    if (statsEl._html !== html){ statsEl._html = html; statsEl.innerHTML = html;
+      statsEl.querySelectorAll('.v').forEach(v => { if (prevStats[v.dataset.k] != null && prevStats[v.dataset.k] !== v.textContent) v.classList.add('bump'); prevStats[v.dataset.k] = v.textContent; }); } };
+  let flashT = 0;
+  const toast = document.getElementById('toast');
+  ui.flash = (text, ms=1600) => { ui._flash = true; readout.textContent = text; toast.textContent = text;
+    toast.style.top = ((document.getElementById('btns') ? document.getElementById('btns').offsetTop + document.getElementById('btns').offsetHeight : 0) + 8) + 'px'; toast.classList.add('show');
+    clearTimeout(flashT); flashT = setTimeout(() => { ui._flash = false; toast.classList.remove('show'); ui.render(); }, ms); };
+  // One frame driver for every running animation: each frame runs all the steps, then draws once (two animations at
+  // the same time no longer draw twice). It follows the screen's frames, with a timer fallback for when frames don't
+  // come (headless shots, a hidden tab). ui.invalidate() asks for one redraw on the next frame (used while dragging).
+  const steps = new Set(); let driving = false, lastT = 0, fbT = 0;
+  const frame = () => { if (!driving) return; driving = false; clearTimeout(fbT);
+    const now = performance.now(), dt = Math.max(0, Math.min(.05, (now - lastT) / 1000)); lastT = now;
+    for (const s of [...steps]) if (s(dt) === false) steps.delete(s);
+    ui.render(); if (steps.size) drive(); };
+  const drive = () => { if (driving) return; driving = true; requestAnimationFrame(frame); fbT = setTimeout(frame, 60); };
+  ui.animate = step => { if (!steps.size && !driving) lastT = performance.now(); steps.add(step); drive(); };
+  ui.invalidate = () => drive();
+
+  // clickable parts react on press, not on click: while something animates, the scene is redrawn every frame, so the
+  // element under the pointer is replaced between press and release and a 'click' would never fire
+  svg.addEventListener('pointerdown', e => { if (e.button) return; const a = e.target.closest('[data-act]'); if (!a || !cfg.acts || !cfg.acts[a.dataset.act]) return;
+    e.preventDefault(); cfg.acts[a.dataset.act](st, a, ui); ui.render(); });
+  // orbit: drag anywhere that is not a clickable part (the machine turns the way the finger moves); arrow keys nudge; double-click eases back to the front view
+  let drag = null, spin = false, camAnim = 0;
+  const camTo = (y, p, ms=700) => { const y0 = YAW, p0 = PITCH, dy = ((y - y0 + 540) % 360) - 180, id = ++camAnim; let t = 0;
+    ui.animate(dt => { if (id !== camAnim) return false; t += dt*1000; const k = Math.min(1, t / ms), e = ease(k); setCam(y0 + dy*e, p0 + (p - p0)*e); return k < 1; }); };
+  ui.camTo = camTo;
+  svg.addEventListener('pointerdown', e => { if (e.button || e.target.closest('[data-act]')) return;
+    camAnim++; drag = { x:e.clientX, y:e.clientY, yaw:YAW, pitch:PITCH }; svg.classList.add("drag"); try { svg.setPointerCapture(e.pointerId); } catch {} });
+  svg.addEventListener('pointermove', e => { if (!drag) return; const k = 300 / svg.getBoundingClientRect().width;
+    setCam(drag.yaw + (e.clientX - drag.x)*.55*k, drag.pitch + (e.clientY - drag.y)*.35*k); ui.invalidate(); });
+  const endDrag = () => { drag = null; svg.classList.remove('drag'); };
+  svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('dblclick', e => { if (!e.target.closest('[data-act]')) camTo(YAW0, PITCH0); });
+  addEventListener('keydown', e => { const k = { ArrowLeft:[-15,0], ArrowRight:[15,0], ArrowUp:[0,8], ArrowDown:[0,-8] }[e.key];
+    if (!k || window.GAME_KEYS || /input|textarea/i.test(e.target.tagName)) return; e.preventDefault(); camTo(YAW + k[0], PITCH + k[1], 260); });   // a game figure keeps the arrows for play
+  document.getElementById('vreset').onclick = () => { spin = false; vsp.setAttribute('aria-pressed', false); camTo(YAW0, PITCH0); };
+  const vsp = document.getElementById('vspin');
+  vsp.onclick = () => { spin = !spin; vsp.setAttribute('aria-pressed', spin); camAnim++;
+    let dir = 1;   // with a turning limit, the turntable swings back and forth inside it
+    if (spin) ui.animate(dt => { if (!spin) return false; if (!drag){ let y = YAW + dir*dt*18;
+      if (CAM_LIM != null && Math.abs(y - YAW0) >= CAM_LIM - .5){ dir = -dir; y = YAW + dir*dt*18; } setCam(y, PITCH); } return true; }); };
+  if (q.has('yaw') || q.has('pitch')) setCam(+(q.get('yaw') ?? YAW0), +(q.get('pitch') ?? PITCH0));
+  const btns = document.getElementById('btns');
+  const stepEls = [];
+  if (btns) cfg.buttons.forEach((b, i) => {
+    const wrap = document.createElement('div'); wrap.className = 'stepwrap';
+    const el = document.createElement('button'); el.className = 'act';
+    el.innerHTML = `${b.label}${b.choices ? '<span class="car">▾</span>' : ''}`;
+    wrap.appendChild(el); btns.appendChild(wrap); stepEls.push(el);
+    if (!b.choices){ el.onclick = () => { closeChips(); b.onClick(st, ui); ui.render(); }; return; }
+    const chips = document.createElement('div'); chips.className = 'chips'; wrap.appendChild(chips);
+    el.onclick = e => { e.stopPropagation(); const open = !wrap.classList.contains('open'); closeChips();
+      if (!open) return;
+      chips.innerHTML = '';
+      // every choice stays clickable, so nothing silently ignores a press:
+      //   current:true  = the one in use (shown selected); a press just says so
+      //   disabled:true = not possible right now (shown faded); a press says why (c.why, or a generic note)
+      for (const c of b.choices(st)){ const ch = document.createElement('button'); ch.className = 'chip' + (c.current ? ' current' : c.disabled ? ' off' : ''); ch.textContent = c.label;
+        if (c.current) ch.setAttribute('aria-pressed', 'true');
+        ch.onclick = ev => { ev.stopPropagation(); closeChips();
+          if (c.current) return ui.flash(`${c.label} — already set`);
+          if (c.disabled) return ui.flash(c.why || `${c.label} isn't possible right now`);
+          c.onClick(st, ui); ui.render(); }; chips.appendChild(ch); }
+      wrap.classList.add('open'); };
+  });
+  function closeChips(){ document.querySelectorAll('.stepwrap.open').forEach(w => w.classList.remove('open')); }
+  document.addEventListener('click', closeChips);
+
+  document.getElementById('wb').oninput = e => document.getElementById('wob').setAttribute('scale', (e.target.value * INK_K).toFixed(2));
+  const pals = document.getElementById('pals');
+  for (const [k,p] of Object.entries(PALS)){
+    const b = document.createElement('button'); b.className='sw'; b.title=k; b.style.background=p.l; b.setAttribute('aria-pressed', k===st.pal);
+    b.onclick = () => { st.pal=k; [...pals.children].forEach(c=>c.setAttribute('aria-pressed', c===b)); ui.render(); };
+    pals.appendChild(b);
+  }
+  // labels: the switch appears when the figure draws any tag(); ?labels=0 starts with them hidden
+  const lblctl = document.getElementById('lblctl'), lbl = document.getElementById('lbl');
+  const setLabels = on => { document.documentElement.classList.toggle('nolabels', !on); lbl.textContent = on ? 'On' : 'Off'; lbl.setAttribute('aria-pressed', on); };
+  lbl.onclick = () => setLabels(document.documentElement.classList.contains('nolabels'));
+  if (q.get('labels') === '0') setLabels(false);
+  // testing: ?press=Label@ms,Label@ms clicks the buttons whose text starts with Label at those times after load
+  // (any order, repeats allowed); Label>Choice picks a choice from a picker button (?press=Speed>3@300).
+  // Script errors and unknown labels are recorded on <html data-errors="…">
+  window.__st = st;
+  const noteErr = m => { document.documentElement.dataset.errors = (document.documentElement.dataset.errors || '') + ' ' + m + ';'; };
+  const starts = (el, t) => el.textContent.trim().toLowerCase().startsWith(t.trim().toLowerCase());
+  if (q.has('press')) q.get('press').split(',').forEach(item => { const [what, ms] = item.split('@'), [label, choice] = what.split('>');
+    setTimeout(() => { const b = [...document.querySelectorAll('.act')].find(b => starts(b, label));
+      if (!b) return noteErr(`no button "${label}"`);
+      b.click(); if (choice == null) return;
+      const c = [...b.parentElement.querySelectorAll('.chip')].find(c => starts(c, choice));
+      if (c && !c.disabled) c.click(); else noteErr(`no choice "${choice}" in "${label}"`); }, +ms || 0); });
+  setLight(st.az); ui.render();
+  if (art.querySelector('.tag')) lblctl.hidden = false;
+  return ui;
+}
+
+/* ---------- see-through + labels kit (shared; the figure supplies its own working parts) ----------
+   xrCallouts(items, B): pills in two columns either side of the object, sorted top to bottom so leaders never cross.
+     items: [{ at:[x,y,z], text, on }], B: the object's bounds [x0, x1, y0, y1, z0, z1].
+   xrGhost(body, mech, k, OUTp, x0, x1, m): far walls faintly, the working parts, then the case as a ghost over them.
+   xrMount(getUI, caption): the See-through / Labels switches (top right), the caption under the figure, label hiding. */
+function xrCallouts(items, B){
+  const pts = []; for (const x of [B[0], B[1]]) for (const y of [B[2], B[3]]) for (const z of [B[4], B[5]]) pts.push(P(x, y, z));
+  const xmin = Math.min(...pts.map(p => p[0])), xmax = Math.max(...pts.map(p => p[0])), cx = (xmin + xmax)/2;
+  // on a phone (LBL_U = drawing units per screen px) each label is a numbered badge and the names go in a legend under the figure
+  const k = INK_K, u = window.LBL_U ? LBL_U() : 0, fs = u ? 10*u : 8.6*k, hgt = u ? 17*u : fs*1.8, gap = hgt + (u ? 3*u : 3*k);
+  const L = [], R = [];
+  const svgEl = document.getElementById('fig'), vb = svgEl.viewBox.baseVal, btn = document.getElementById('btns');
+  const wMax = u ? hgt*1.3 + 12*k : Math.max(...items.map(it => it.text.length))*fs*.62 + fs*1.5 + 12*k;
+  const roomL = xmin - vb.x >= wMax, roomR = vb.x + vb.width - xmax >= wMax;
+  for (const it of items){ const [X, Y] = P(...it.at); ((X < cx && roomL) || !roomR ? L : R).push({ ...it, X, Y }); }
+  let s = '';
+  let top = { [-1]: fs, [1]: fs + 30*k };
+  if (btn && svgEl.getScreenCTM()){ const r = btn.getBoundingClientRect(), q = new DOMPoint(r.right, r.bottom + 50).matrixTransform(svgEl.getScreenCTM().inverse());
+    if (q.y > 0) top[-1] = q.y + hgt; }
+  for (const [col, side] of [[L, -1], [R, 1]]){
+    col.sort((a, b) => a.Y - b.Y);
+    let y = -1e9; for (const c of col){ c.py = Math.max(c.Y, y + gap, top[side]); y = c.py; }
+    const shift = col.length ? Math.max(0, col.reduce((a, c) => a + c.py - c.Y, 0) / col.length) : 0;
+    const room = col.length ? col[0].py - top[side] : 0; for (const c of col) c.py -= Math.min(shift, room);
+    for (const c of col){
+      c.n = ((window.__ln || (window.__ln = {}))[c.text] || (__ln[c.text] = Object.keys(__ln).length + 1)); const w = u ? hgt*(c.n > 9 ? 1.3 : 1) : c.text.length*fs*.62 + fs*1.5;
+      let px = side < 0 ? xmin - 10*k - w/2 : xmax + 10*k + w/2; px = Math.max(vb.x + w/2 + 2*k, Math.min(vb.x + vb.width - w/2 - 2*k, px));
+      const ex = px - side*w/2;
+      s += `<g class="tag${c.on ? ' on' : ''}" data-n="${c.n}" data-t="${c.text}"><path d="M${f(c.X)} ${f(c.Y)}L${f(ex + side*-4*k)} ${f(c.py)}L${f(ex)} ${f(c.py)}" fill="none" stroke="${INK}" stroke-width="1"/>`
+        + `<circle cx="${f(c.X)}" cy="${f(c.Y)}" r="${f(1.4*k)}" fill="${INK}"/>`
+        + `<rect x="${f(px - w/2)}" y="${f(c.py - hgt/2)}" width="${f(w)}" height="${f(hgt)}" rx="${f(hgt/2)}" fill="${c.on ? 'var(--accent,#f4b829)' : '#fff4d6'}" stroke="${INK}" stroke-width="1.2"/>`
+        + `<text x="${f(px)}" y="${f(c.py + fs*.36)}" font-size="${f(fs)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".04em" fill="${INK}">${u ? c.n : c.text}</text></g>`;
+    }
+  }
+  return s;
+}
+function xrGhost(body, mech, k, OUTp, x0, x1, m){
+  const fF = facing([1,0,0]), fB = facing([-1,0,0]);
+  const far = `<g opacity="${f(.5*k)}">` + loft(on(PX(x0), OUTp), on(PX(x1), OUTp), n => mix(toneI(n.map(v => -v), m), '#f2efe7', .55), true)
+    + (fF ? fill(pd(on(PX(x0), OUTp)), mix(m.d, '#f2efe7', .5)) : '') + (fB ? fill(pd(on(PX(x1), OUTp)), mix(m.d, '#f2efe7', .5)) : '') + `</g>`;
+  return far + mech + `<g opacity="${f(1 - .8*k)}">${body}</g>` + `<g opacity="${f(.6*k)}">` + hullInk([...on(PX(x0), OUTp), ...on(PX(x1), OUTp)], 2.8) + `</g>`;
+}
+function xrMount(getUI, caption, opt = {}){   // opt.labelsOnly: only the Labels switch (the insides are on show already)
+  const ui = getUI(), q = new URLSearchParams(location.search), html = document.documentElement;
+  if (q.get('labels') !== '1') html.classList.add('nolabels');
+  if (ui.st.xr == null){ ui.st.xr = 0; ui.st.xrT = 0; }
+  if (q.get('xr') === '1') ui.st.xr = ui.st.xrT = 1;
+  const old = document.getElementById('lblctl'); if (old) old.style.display = 'none';
+  const vset = document.createElement('div'); vset.className = 'vset';
+  vset.innerHTML = '<div class="vrow">' + (opt.labelsOnly ? '' : '<button class="act" id="xrb" aria-pressed="false">See-through</button>') + '<button class="act" id="lblb" aria-pressed="false">Labels</button></div>';
+  document.querySelector('.stage').appendChild(vset);
+  // pages with a stats panel in the top right: the switches go just under it
+  const place = () => { const sp = document.getElementById('stats'); vset.style.top = sp ? (sp.offsetTop + sp.offsetHeight + 10) + 'px' : ''; };
+  place(); new ResizeObserver(place).observe(document.getElementById('stats') || vset);
+  const xrb = document.getElementById('xrb'), lblb = document.getElementById('lblb');
+  const sync = () => { if (xrb) xrb.setAttribute('aria-pressed', !!getUI().st.xrT); lblb.setAttribute('aria-pressed', !html.classList.contains('nolabels')); };
+  if (xrb) xrb.onclick = () => { const u = getUI(), st = u.st; st.xr = st.xr || 0; st.xrT = st.xrT ? 0 : 1; sync();
+    u.animate(dt => { const g = Math.sign(st.xrT - st.xr); st.xr = Math.min(1, Math.max(0, st.xr + g*dt/.7)); return st.xr !== st.xrT; }); };
+  lblb.onclick = () => { html.classList.toggle('nolabels'); sync(); };
+  sync();
+  const cap = document.createElement('p'); cap.className = 'mcap'; document.querySelector('.stage').after(cap);
+  const css = document.createElement('style');
+  css.textContent = '.vset{position:absolute;top:4px;right:0;z-index:2}.vrow{display:flex;gap:6px}.vset .act[aria-pressed=true]{background:var(--ink);color:var(--paper)}'
+    + 'html.nolabels #fig .tag{display:none}.mcap{width:100%;max-width:760px;min-height:3em;margin:0 0 14px;font-size:12.5px;line-height:1.5;text-align:center;transition:opacity .3s}'
+    + '@media (max-width:560px){.vset{position:static;margin:4px 0}}';
+  document.head.appendChild(css);
+  const r0 = ui.render; ui.render = () => { r0(); const st = getUI().st; cap.style.opacity = st.xr > .5 ? 1 : 0; cap.textContent = caption(st); };
+  ui.render();
+}
+// same, for a body lofted between two horizontal rings A (bottom) and B (top)
+function xrGhostRings(body, mech, k, A, B, m){
+  const far = `<g opacity="${f(.5*k)}">` + loft(A, B, n => mix(toneI(n.map(v => -v), m), '#f2efe7', .55), true) + fill(pd(A), mix(m.d, '#f2efe7', .5)) + `</g>`;
+  return far + mech + `<g opacity="${f(1 - .8*k)}">${body}</g>` + `<g opacity="${f(.6*k)}">` + hullInk([...A, ...B], 2.8) + `</g>`;
+}
+// generic see-through for any figure: the whole drawing fades back and the inside parts show over it.
+//   opts: { mech(st, k) -> svg, inside(st) -> label items, surface(st) -> label items (optional), B: bounds, getSt() }
+// washer-style ghost for an object without a single box case: its inside parts first, then the object pale over them
+const xrUnder = (svg, mech, k) => `<g opacity="${f(k)}">${mech}</g><g opacity="${f(1 - .62*k)}">${svg}</g>`;
+function xrWrap(sceneFn, opts){
+  return function(){
+    let s = sceneFn.apply(this, arguments);
+    const st = opts.getSt(), k = ease(st.xr || 0);
+    if (k > 0 && opts.under) s = xrUnder(s, opts.mech(st, k), k);   // the whole drawing is the object
+    else if (k > 0 && !opts.inline) s = `<g opacity="${f(1 - .5*k)}">${s}</g><g opacity="${f(k)}">${opts.mech(st, k)}</g>`;   // inline: the figure ghosts its own case
+    const items = k > .6 ? opts.inside(st) : opts.surface ? opts.surface(st) : [];
+    return s + (items.length ? xrCallouts(items, opts.B) : '');
+  };
+}
+
+/* ---------- game keypad: mountKeypad({ rows, hub:[col,row], action:'DROP', keys:[{ key:'ArrowLeft', glyph:'\u25c0', name, at:[col,row] }] })
+   An inked pad under the buttons that sends the same keyboard events as the arrows and space (set window.GAME_KEYS = true
+   so the arrows play instead of turning the camera). ---------- */
+function mountKeypad(spec){
+  const host = document.getElementById('btns'); if (!host) return;
+  const css = document.createElement('style');
+  css.textContent = `.kpad{display:flex;align-items:center;gap:16px;margin-top:6px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:14px;
+      background:var(--paper);box-shadow:0 3px 0 var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+    .kpad .dp{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(var(--rows),34px);gap:3px}
+    .kpad .k{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:34px;height:34px;cursor:pointer;
+      background:#fbf7ea;border:1.5px solid var(--ink);border-radius:7px;box-shadow:0 3px 0 var(--ink);color:var(--ink);font:700 13px ui-monospace,Menlo,monospace;
+      transition:transform .05s,box-shadow .05s,background .05s}
+    .kpad .hub{width:34px;height:34px;display:flex;align-items:center;justify-content:center}
+    .kpad .hub i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);background:#e6e0d1}
+    .kpad .go{all:unset;box-sizing:border-box;width:62px;height:62px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      background:#e2483d;border:1.5px solid var(--ink);box-shadow:0 4px 0 var(--ink),inset 0 -5px 0 rgba(0,0,0,.18);color:#fff;font:800 12px ui-monospace,Menlo,monospace;letter-spacing:.06em;
+      transition:transform .05s,box-shadow .05s}
+    .kpad .go small{font:700 8px ui-monospace,Menlo,monospace;opacity:.85;letter-spacing:.08em;margin-top:2px}
+    .kpad .down{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+    .kpad .k.down{background:var(--accent,#f4b829)}
+    .kpad .go.down{transform:translateY(3px);box-shadow:0 1px 0 var(--ink),inset 0 -3px 0 rgba(0,0,0,.18)}
+    @media (max-width:560px){.kpad{gap:22px;padding:10px 16px}.kpad .dp{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(var(--rows),44px)}
+      .kpad .k,.kpad .hub{width:44px;height:44px;font-size:15px}.kpad .go{width:74px;height:74px}}`;
+  document.head.appendChild(css);
+  const pad = document.createElement('div'); pad.className = 'kpad'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Keypad');
+  const dp = document.createElement('div'); dp.className = 'dp'; dp.style.setProperty('--rows', spec.rows);
+  const els = {};
+  for (const k of spec.keys){
+    const b = document.createElement('button'); b.className = 'k'; b.textContent = k.glyph; b.setAttribute('aria-label', k.name);
+    b.style.gridColumn = k.at[0] + 1; b.style.gridRow = k.at[1] + 1; dp.appendChild(b); els[k.key] = b; }
+  if (spec.hub){ const h = document.createElement('div'); h.className = 'hub'; h.innerHTML = '<i></i>'; h.style.gridColumn = spec.hub[0] + 1; h.style.gridRow = spec.hub[1] + 1; dp.appendChild(h); }
+  const go = document.createElement('button'); go.className = 'go'; go.innerHTML = `${spec.action}<small>SPACE</small>`; go.setAttribute('aria-label', spec.action);
+  els[' '] = go;
+  pad.append(dp, go); host.appendChild(pad);
+  const send = (type, key) => dispatchEvent(new KeyboardEvent(type, { key, bubbles: true }));
+  for (const [key, el] of Object.entries(els)){
+    let held = null;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (held != null) return; held = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {} send('keydown', key); });
+    const release = e => { if (held == null || (e && e.pointerId !== held)) return; held = null; send('keyup', key); };
+    el.addEventListener('pointerup', release); el.addEventListener('pointercancel', release); el.addEventListener('lostpointercapture', release);
+    el.addEventListener('click', e => e.preventDefault());
+    el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); send('keydown', key); setTimeout(() => send('keyup', key), 120); } });
+  }
+  // space belongs to the game: a button that still has the focus from a click must not be pressed by it too
+  addEventListener('keydown', e => { if (e.key === ' ' && e.target && e.target.closest && e.target.closest('button')) e.preventDefault(); }, true);
+  addEventListener('keyup', e => { if (e.key === ' ' && e.target && e.target.closest && e.target.closest('button')) e.preventDefault(); }, true);
+  // light the keys for real key presses too (and for the pad's own, which arrive the same way)
+  addEventListener('keydown', e => { const el = els[e.key]; if (el) el.classList.add('down'); });
+  addEventListener('keyup', e => { const el = els[e.key]; if (el) el.classList.remove('down'); });
+  addEventListener('blur', () => Object.values(els).forEach(el => el.classList.remove('down')));
+}
+
+</script>
+<script>
+const JRC_PADS=[["U3","1",55.75,56.0,1.5,1.1,"r",0,"+5V"],["U3","2",52.75,56.0,1.5,1.1,"r",0,"Net-(R11-Pad1)"],["U3","3",52.75,54.5,1.5,1.1,"r",0,"Net-(R12-Pad1)"],["U3","4",55.75,54.5,1.5,1.1,"r",0,"Net-(R13-Pad2)"],["R10","1",18.5,54.29,1.75,1.12,"r",0,"/R_LED2"],["R10","2",18.5,57.21,1.75,1.12,"r",0,"Net-(R10-Pad2)"],["R12","1",49.5,54.5,1.12,1.75,"r",0,"Net-(R12-Pad1)"],["R12","2",46.58,54.5,1.12,1.75,"r",0,"/G_LED3"],["R17","1",58.13,38.51,1.75,1.12,"r",0,"/BP4"],["R17","2",58.13,35.58,1.75,1.12,"r",0,"GND"],["C5","1",6.03,22.5,1.15,1.8,"r",0,"/DTR_CONN"],["C5","2",8.97,22.5,1.15,1.8,"r",0,"/BP_RESET"],["C6","1",5.0,29.73,1.8,1.15,"r",0,"+5V"],["C6","2",5.0,26.77,1.8,1.15,"r",0,"Net-(IC3-VCC)"],["IC1","1",36.95,40.95,1.5,0.6,"r",0,"/B_LED1"],["IC1","2",36.95,41.75,1.5,0.6,"r",0,"/G_LED1"],["IC1","3",36.95,42.55,1.5,0.6,"r",0,"GND"],["IC1","4",36.95,43.35,1.5,0.6,"r",0,"+5V"],["IC1","5",36.95,44.15,1.5,0.6,"r",0,"GND"],["IC1","6",36.95,44.95,1.5,0.6,"r",0,"+5V"],["IC1","7",36.95,45.75,1.5,0.6,"r",0,"/XTAL1"],["IC1","8",36.95,46.55,1.5,0.6,"r",0,"/XTAL2"],["IC1","9",38.4,48.0,0.6,1.5,"r",0,"/R_LED2"],["IC1","10",39.2,48.0,0.6,1.5,"r",0,"/B_LED2"],["IC1","11",40.0,48.0,0.6,1.5,"r",0,"/G_LED2"],["IC1","12",40.8,48.0,0.6,1.5,"r",0,"/B_LED3"],["IC1","13",41.6,48.0,0.6,1.5,"r",0,"/Buzzer"],["IC1","14",42.4,48.0,0.6,1.5,"r",0,"/G_LED3"],["IC1","15",43.2,48.0,0.6,1.5,"r",0,"/R_LED3"],["IC1","16",44.0,48.0,0.6,1.5,"r",0,"/R_LED4"],["IC1","17",45.45,46.55,1.5,0.6,"r",0,"/G_LED4"],["IC1","18",45.45,45.75,1.5,0.6,"r",0,"+5V"],["IC1","19",45.45,44.95,1.5,0.6,"r",0,"GND"],["IC1","20",45.45,44.15,1.5,0.6,"r",0,"unconnected-(IC1-AREF-Pad20)"],["IC1","21",45.45,43.35,1.5,0.6,"r",0,"GND"],["IC1","22",45.45,42.55,1.5,0.6,"r",0,"GND"],["IC1","23",45.45,41.75,1.5,0.6,"r",0,"/BP4"],["IC1","24",45.45,40.95,1.5,0.6,"r",0,"/B_LED4"],["IC1","25",44.0,39.5,0.6,1.5,"r",0,"/BP2"],["IC1","26",43.2,39.5,0.6,1.5,"r",0,"/BP3"],["IC1","27",42.4,39.5,0.6,1.5,"r",0,"/BP1"],["IC1","28",41.6,39.5,0.6,1.5,"r",0,"/LED_VERT"],["IC1","29",40.8,39.5,0.6,1.5,"r",0,"/BP_RESET"],["IC1","30",40.0,39.5,0.6,1.5,"r",0,"/CY7TX_MCURX"],["IC1","31",39.2,39.5,0.6,1.5,"r",0,"/CY7RX_MCUTX"],["IC1","32",38.4,39.5,0.6,1.5,"r",0,"/R_LED1"],["Y2","1",24.7,26.25,1.9,2.6,"r",0,"/XTAL2"],["Y2","2",29.0,26.25,1.9,2.6,"r",0,"/XTAL1"],["IC3","1",36.5,31.33,0.45,1.77,"r",0,"/CY7TX_MCURX"],["IC3","2",37.15,31.33,0.45,1.77,"r",0,"/DTR_CONN"],["IC3","3",37.8,31.33,0.45,1.77,"r",0,"GND"],["IC3","4",38.45,31.33,0.45,1.77,"r",0,"+5V"],["IC3","5",39.1,31.33,0.45,1.77,"r",0,"/CY7RX_MCUTX"],["IC3","6",39.75,31.33,0.45,1.77,"r",0,"unconnected-(IC3-RI#-Pad6)"],["IC3","7",40.4,31.33,0.45,1.77,"r",0,"GND"],["IC3","8",41.05,31.33,0.45,1.77,"r",0,"unconnected-(IC3-GPIO5-Pad8)"],["IC3","9",41.7,31.33,0.45,1.77,"r",0,"unconnected-(IC3-DSR#-Pad9)"],["IC3","10",42.35,31.33,0.45,1.77,"r",0,"unconnected-(IC3-DCD#-Pad10)"],["IC3","11",43.0,31.33,0.45,1.77,"r",0,"unconnected-(IC3-CTS#-Pad11)"],["IC3","12",43.65,31.33,0.45,1.77,"r",0,"unconnected-(IC3-GPIO4-Pad12)"],["IC3","13",44.3,31.33,0.45,1.77,"r",0,"unconnected-(IC3-GPIO2-Pad13)"],["IC3","14",44.95,31.33,0.45,1.77,"r",0,"unconnected-(IC3-GPIO3-Pad14)"],["IC3","15",44.95,24.25,0.45,1.77,"r",0,"/CY_USBDP"],["IC3","16",44.3,24.25,0.45,1.77,"r",0,"/CY_USBDM"],["IC3","17",43.65,24.25,0.45,1.77,"r",0,"Net-(IC3-VCCD)"],["IC3","18",43.0,24.25,0.45,1.77,"r",0,"GND"],["IC3","19",42.35,24.25,0.45,1.77,"r",0,"unconnected-(IC3-RESET#-Pad19)"],["IC3","20",41.7,24.25,0.45,1.77,"r",0,"+5V"],["IC3","21",41.05,24.25,0.45,1.77,"r",0,"GND"],["IC3","22",40.4,24.25,0.45,1.77,"r",0,"unconnected-(IC3-GPIO1-Pad22)"],["IC3","23",39.75,24.25,0.45,1.77,"r",0,"unconnected-(IC3-GPIO0-Pad23)"],["IC3","24",39.1,24.25,0.45,1.77,"r",0,"unconnected-(IC3-NC_1-Pad24)"],["IC3","25",38.45,24.25,0.45,1.77,"r",0,"unconnected-(IC3-NC_2-Pad25)"],["IC3","26",37.8,24.25,0.45,1.77,"r",0,"unconnected-(IC3-DNU-Pad26)"],["IC3","27",37.15,24.25,0.45,1.77,"r",0,"unconnected-(IC3-GPIO6-Pad27)"],["IC3","28",36.5,24.25,0.45,1.77,"r",0,"unconnected-(IC3-GPIO7-Pad28)"],["C1","1",45.98,20.75,1.15,1.8,"r",0,"Net-(IC3-VCCD)"],["C1","2",43.02,20.75,1.15,1.8,"r",0,"GND"],["R16","1",62.29,63.75,1.12,1.75,"r",0,"/BP3"],["R16","2",65.21,63.75,1.12,1.75,"r",0,"GND"],["C9","1",38.7,18.75,1.15,1.8,"r",0,"+5V"],["C9","2",35.75,18.75,1.15,1.8,"r",0,"GND"],["R6","1",77.5,31.75,1.75,1.12,"r",0,"Net-(R6-Pad1)"],["R6","2",77.5,34.67,1.75,1.12,"r",0,"/G_LED4"],["R5","1",62.29,31.75,1.12,1.75,"r",0,"/R_LED4"],["R5","2",65.21,31.75,1.12,1.75,"r",0,"Net-(R5-Pad2)"],["R11","1",49.46,58.0,1.12,1.75,"r",0,"Net-(R11-Pad1)"],["R11","2",46.54,58.0,1.12,1.75,"r",0,"/B_LED3"],["R3","1",24.71,35.0,1.12,1.75,"r",0,"/R_LED1"],["R3","2",21.79,35.0,1.12,1.75,"r",0,"Net-(R3-Pad2)"],["C7","1",59.5,23.2,1.8,1.15,"r",0,"/Buzzer"],["C7","2",59.5,20.25,1.8,1.15,"r",0,"Net-(C7-Pad2)"],["H2","1",72.0,72.0,6.4,6.4,"c",3.2,"GND"],["D2","1",15.25,18.65,1.48,0.6,"r",0,"GND"],["D2","2",15.25,16.75,1.48,0.6,"r",0,"+5V"],["D2","3",13.38,17.7,1.48,0.6,"r",0,"/BP_RESET"],["U6","1",51.5,26.5,1.1,1.5,"r",0,"+5V"],["U6","2",51.5,29.5,1.1,1.5,"r",0,"+5V"],["U6","3",50.0,29.5,1.1,1.5,"r",0,"Net-(R4-Pad1)"],["U6","4",50.0,26.5,1.1,1.5,"r",0,"+5V"],["H4","1",72.0,8.0,6.4,6.4,"c",3.2,"GND"],["U1","1",9.75,30.25,1.5,1.1,"r",0,"+5V"],["U1","2",12.75,30.25,1.5,1.1,"r",0,"Net-(R1-Pad1)"],["U1","3",12.75,31.75,1.5,1.1,"r",0,"Net-(R2-Pad1)"],["U1","4",9.75,31.75,1.5,1.1,"r",0,"Net-(R3-Pad2)"],["H3","1",8.0,8.0,6.4,6.4,"c",3.2,"GND"],["C4","1",29.05,21.0,1.15,1.8,"r",0,"/XTAL1"],["C4","2",32.0,21.0,1.15,1.8,"r",0,"GND"],["H1","1",8.0,72.0,6.4,6.4,"c",3.2,"GND"],["X1","1",63.55,20.25,1.3,3.4,"r",0,"Net-(C7-Pad2)"],["X1","2",72.25,20.25,1.3,3.4,"r",0,"GND"],["SW2","1",22.0,76.5,1.8,1.8,"r",1.2,"+5V"],["SW2","2",22.0,64.0,1.8,1.8,"c",1.2,"+5V"],["SW2","3",27.0,76.5,1.8,1.8,"c",1.2,"/BP2"],["SW2","4",27.0,64.0,1.8,1.8,"c",1.2,"/BP2"],["U4","1",70.0,30.25,1.5,1.1,"r",0,"+5V"],["U4","2",73.0,30.25,1.5,1.1,"r",0,"Net-(R7-Pad1)"],["U4","3",73.0,31.75,1.5,1.1,"r",0,"Net-(R6-Pad1)"],["U4","4",70.0,31.75,1.5,1.1,"r",0,"Net-(R5-Pad2)"],["C8","1",26.77,12.0,1.15,1.8,"r",0,"GND"],["C8","2",29.73,12.0,1.15,1.8,"r",0,"Net-(J3-Shield)"],["R2","1",15.79,32.0,1.12,1.75,"r",0,"Net-(R2-Pad1)"],["R2","2",18.71,32.0,1.12,1.75,"r",0,"/G_LED1"],["S1","1",18.25,4.25,1.6,1.4,"r",0,"/BP_RESET"],["S1","2",18.25,8.75,1.6,1.4,"r",0,"/BP_RESET"],["S1","3",26.65,4.25,1.6,1.4,"r",0,"GND"],["S1","4",26.65,8.75,1.6,1.4,"r",0,"GND"],["J1","1",55.44,7.83,1.27,3.18,"r",0,"/CY7TX_MCURX"],["J1","2",57.98,7.83,1.27,3.18,"r",0,"/CY7RX_MCUTX"],["J1","3",60.52,7.83,1.27,3.18,"r",0,"/BP_RESET"],["J1","4",63.06,7.83,1.27,3.18,"r",0,"GND"],["R13","1",52.75,50.25,1.12,1.75,"r",0,"/R_LED3"],["R13","2",55.67,50.25,1.12,1.75,"r",0,"Net-(R13-Pad2)"],["R4","1",49.96,35.25,1.12,1.75,"r",0,"Net-(R4-Pad1)"],["R4","2",47.04,35.25,1.12,1.75,"r",0,"/LED_VERT"],["R8","1",26.0,52.96,1.75,1.12,"r",0,"Net-(R8-Pad1)"],["R8","2",26.0,50.04,1.75,1.12,"r",0,"/B_LED2"],["J3","1",38.77,15.29,1.6,1.6,"r",0.95,"+5V"],["J3","2",41.27,15.29,1.6,1.6,"c",0.95,"/CY_USBDM"],["J3","3",41.27,13.29,1.6,1.6,"c",0.95,"/CY_USBDP"],["J3","4",38.77,13.29,1.6,1.6,"c",0.95,"GND"],["J3","5",34.02,10.43,4.0,4.0,"c",2.3,"Net-(J3-Shield)"],["J3","5",46.02,10.43,4.0,4.0,"c",2.3,"Net-(J3-Shield)"],["SW3","1",51.0,76.25,1.8,1.8,"r",1.2,"+5V"],["SW3","2",51.0,63.75,1.8,1.8,"c",1.2,"+5V"],["SW3","3",56.0,76.25,1.8,1.8,"c",1.2,"/BP3"],["SW3","4",56.0,63.75,1.8,1.8,"c",1.2,"/BP3"],["D1","1",8.75,18.5,1.48,0.6,"r",0,"GND"],["D1","2",8.75,16.6,1.48,0.6,"r",0,"+5V"],["D1","3",6.88,17.55,1.48,0.6,"r",0,"/DTR_CONN"],["R15","1",21.29,46.0,1.12,1.75,"r",0,"/BP1"],["R15","2",24.21,46.0,1.12,1.75,"r",0,"GND"],["R18","1",15.29,12.0,1.12,1.75,"r",0,"+5V"],["R18","2",18.21,12.0,1.12,1.75,"r",0,"/BP_RESET"],["R1","1",12.79,26.0,1.12,1.75,"r",0,"Net-(R1-Pad1)"],["R1","2",15.71,26.0,1.12,1.75,"r",0,"/B_LED1"],["R9","1",29.29,57.25,1.12,1.75,"r",0,"Net-(R9-Pad1)"],["R9","2",32.21,57.25,1.12,1.75,"r",0,"/G_LED2"],["SW4","1",75.0,46.5,1.8,1.8,"r",1.2,"+5V"],["SW4","2",62.5,46.5,1.8,1.8,"c",1.2,"+5V"],["SW4","3",75.0,41.5,1.8,1.8,"c",1.2,"/BP4"],["SW4","4",62.5,41.5,1.8,1.8,"c",1.2,"/BP4"],["R14","1",33.5,64.04,1.75,1.12,"r",0,"/BP2"],["R14","2",33.5,66.96,1.75,1.12,"r",0,"GND"],["C3","1",24.7,21.25,1.15,1.8,"r",0,"/XTAL2"],["C3","2",21.75,21.25,1.15,1.8,"r",0,"GND"],["C2","1",40.48,35.0,1.15,1.8,"r",0,"+5V"],["C2","2",37.52,35.0,1.15,1.8,"r",0,"GND"],["SW1","1",5.75,41.0,1.8,1.8,"r",1.2,"+5V"],["SW1","2",18.25,41.0,1.8,1.8,"c",1.2,"+5V"],["SW1","3",5.75,46.0,1.8,1.8,"c",1.2,"/BP1"],["SW1","4",18.25,46.0,1.8,1.8,"c",1.2,"/BP1"],["U2","1",23.0,55.75,1.5,1.1,"r",0,"+5V"],["U2","2",26.0,55.75,1.5,1.1,"r",0,"Net-(R8-Pad1)"],["U2","3",26.0,57.25,1.5,1.1,"r",0,"Net-(R9-Pad1)"],["U2","4",23.0,57.25,1.5,1.1,"r",0,"Net-(R10-Pad2)"],["C10","1",33.0,43.5,1.8,1.15,"r",0,"+5V"],["C10","2",33.0,46.45,1.8,1.15,"r",0,"GND"],["R7","1",77.5,28.93,1.75,1.12,"r",0,"Net-(R7-Pad1)"],["R7","2",77.5,26.0,1.75,1.12,"r",0,"/B_LED4"]];
+const JRC_SEGS=[["Net-(IC3-VCCD)","F",0.25,[43.65,22.6,43.65,24.25,45.97,20.75,44.8,20.75,44.2,21.35,44.2,22.05,44.8,20.75,44.2,21.35,44.2,22.05,43.65,22.6]],["GND","F",0.25,[36.95,42.55,38.39,42.55,41.05,24.25,41.05,23.11,38.88,43.04,38.88,43.49,37.8,32.76,37.53,33.03,43.0,22.81,43.0,24.25,37.8,31.33,37.8,29.02,40.97,22.56,40.97,24.17,40.97,24.17,41.05,24.25,26.23,46.81,26.59,46.45,44.77,19.0,44.77,18.21,38.39,42.55,38.88,43.04,45.45,44.95,42.64,44.95,41.05,23.11,41.12,23.04,36.9,42.5,36.95,42.55,37.8,29.02,37.78,29.0,37.8,31.33,37.8,32.76,41.18,43.49,38.88,43.49,34.9,42.5,36.9,42.5,37.53,33.03,37.53,35.0,38.88,43.92,38.65,44.15,42.71,22.52,43.0,22.81,40.4,31.33,40.4,29.1,43.03,20.75,44.77,19.0,38.65,44.15,36.95,44.15,40.4,29.1,40.5,29.0,38.88,43.49,38.88,43.92,41.12,23.04,41.15,23.04,37.53,35.0,37.8,34.72,26.59,46.45,33.0,46.45,42.64,44.95,41.18,43.49]],["GND","B",0.25,[42.71,22.52,42.41,22.22,41.31,22.22,40.97,22.56,42.41,22.22,41.31,22.22]],["+5V","F",0.25,[38.7,18.75,40.82,20.88,38.7,15.66,38.75,15.61,40.47,35.0,43.11,35.0,66.75,30.3,66.8,30.25,38.75,15.61,38.75,15.9,40.47,35.0,40.47,35.41,50.75,76.5,51.0,76.25,43.11,35.0,43.31,34.8,55.25,45.75,57.9,43.1,36.89,43.29,36.95,43.35,35.44,44.6,35.79,44.95,57.9,43.1,59.3,43.1,70.0,30.25,71.0,30.25,5.0,29.72,6.97,29.72,41.78,45.75,40.98,44.95,70.0,30.25,70.0,28.74,70.0,28.74,71.31,27.43,40.85,19.5,40.85,20.85,41.7,21.75,41.7,24.25,51.5,29.5,60.0,29.5,40.98,44.95,36.95,44.95,2.05,17.55,2.05,28.5,39.3,35.0,40.47,35.0,38.75,15.9,38.7,15.95,2.05,28.5,3.28,29.72,2.39,75.56,3.33,76.5,42.81,26.5,41.7,25.39,13.0,16.75,15.25,16.75,7.5,30.25,9.75,30.25,33.0,43.5,33.01,43.49,43.31,34.8,44.48,34.8,50.0,26.5,48.2,26.5,5.75,41.0,4.65,41.0,48.2,26.5,42.81,26.5,4.65,41.0,2.38,43.28,4.4,52.65,2.39,52.65,2.39,52.65,2.39,75.56,34.95,43.5,35.1,43.35,24.27,60.6,47.85,60.6,40.47,35.41,40.32,35.56,2.38,50.62,2.38,43.28,51.5,29.5,51.5,26.5,3.28,29.72,5.0,29.72,66.8,30.25,70.0,30.25,51.0,76.25,51.0,78.21,5.75,41.0,4.1,41.0,59.75,43.55,59.75,58.75,71.31,27.43,72.79,27.43,71.0,30.25,71.5,30.75,23.0,55.75,23.0,54.85,65.92,68.56,69.67,64.81,56.5,58.75,59.75,58.75,69.74,58.75,78.17,58.75,40.82,20.88,41.7,21.75,33.59,44.6,35.44,44.6,48.2,31.08,48.2,26.5,2.25,39.15,2.25,30.75,5.75,41.0,17.8,41.0,51.4,78.61,62.42,78.61,51.0,78.21,51.4,78.61,33.0,43.5,33.0,44.01,33.0,44.01,33.59,44.6,59.75,58.75,69.74,58.75,78.2,47.55,77.15,46.5,2.25,30.75,3.28,29.72,78.17,58.75,78.17,47.58,15.25,12.04,15.29,12.0,59.3,43.1,59.75,43.55,69.67,64.81,69.67,58.82,78.17,47.58,78.2,47.55,62.42,78.61,65.92,75.11,45.45,45.75,55.25,45.75,50.0,26.5,51.5,26.5,33.0,43.5,34.95,43.5,65.92,75.11,65.92,68.56,77.15,46.5,75.0,46.5,47.85,60.6,51.0,63.75,4.4,52.65,2.38,50.62,22.0,64.0,22.0,62.87,44.48,34.8,48.2,31.08,38.45,34.15,38.45,31.33,69.67,58.82,69.74,58.75,4.1,41.0,2.25,39.15,2.38,43.28,2.35,43.3,35.1,43.35,36.95,43.35,3.33,76.5,22.0,76.5,8.75,16.6,12.85,16.6,22.0,62.87,24.27,60.6,12.85,16.6,13.0,16.75,8.75,15.95,7.7,14.9,22.0,64.0,22.0,76.5,45.45,45.75,41.78,45.75,41.7,25.39,41.7,24.25,51.0,63.75,51.0,76.25,39.3,35.0,38.45,34.15,4.7,14.9,2.05,17.55,15.25,16.75,15.25,12.04,55.75,56.0,55.75,58.0,35.79,44.95,36.95,44.95,55.75,58.0,56.5,58.75,7.7,14.9,4.7,14.9,6.97,29.72,7.5,30.25,23.0,54.85,20.7,52.55,40.85,20.85,40.82,20.88,62.5,46.5,75.0,46.5,8.75,16.6,8.75,15.95]],["+5V","B",0.25,[78.87,33.3,78.87,43.78,60.0,29.5,65.95,29.5,38.75,15.61,38.75,16.85,76.15,46.5,75.0,46.5,38.75,16.85,40.85,18.95,20.7,52.55,4.5,52.55,40.85,18.95,40.85,19.5,78.87,43.78,76.15,46.5,73.0,27.43,78.87,33.3,72.79,27.43,73.0,27.43,65.95,29.5,66.75,30.3,4.5,52.55,4.4,52.65]],["/XTAL2","F",0.25,[24.7,32.35,24.7,26.25,24.7,26.25,24.7,21.25,35.15,46.55,35.1,46.6,26.6,45.3,26.6,43.7,22.05,39.15,22.05,37.65,36.95,46.55,35.15,46.55,26.6,43.7,22.05,39.15]],["/XTAL2","B",0.25,[35.1,46.6,27.9,46.6,24.7,35.0,24.7,32.35,22.05,37.65,24.7,35.0,27.9,46.6,26.6,45.3]],["/XTAL1","F",0.25,[29.0,34.9,27.75,36.15,35.95,45.75,36.95,45.75,24.25,40.1,29.2,45.05,29.0,26.25,29.0,34.9,29.2,45.05,35.25,45.05,24.25,39.95,24.25,40.1,29.05,26.2,29.0,26.25,29.0,26.25,29.0,21.05,29.0,21.05,29.05,21.0,35.25,45.05,35.95,45.75]],["/XTAL1","B",0.25,[27.75,36.15,24.25,39.65,24.25,39.65,24.25,39.95]],["/BP_RESET","F",0.25,[13.38,17.7,11.5,19.58,11.5,19.58,11.5,22.5,40.8,39.5,40.8,36.9,19.25,2.0,18.25,3.0,18.21,12.0,18.21,18.29,34.3,36.5,34.3,20.25,18.25,4.25,18.25,8.75,18.21,11.84,18.25,11.8,18.21,12.0,18.21,11.84,18.47,18.55,18.21,18.29,18.25,11.8,18.25,8.75,40.4,36.5,34.3,36.5,32.6,18.55,18.47,18.55,13.38,18.1,13.38,17.7,34.3,20.25,32.6,18.55,11.5,22.5,8.97,22.5,60.52,7.83,60.52,6.87,60.52,6.87,55.65,2.0,40.8,36.9,40.4,36.5,18.21,18.29,14.0,22.5,18.25,3.0,18.25,4.25,55.65,2.0,19.25,2.0,14.0,22.5,11.5,22.5]],["/DTR_CONN","F",0.25,[37.15,32.43,37.15,31.33,36.42,33.16,37.15,32.43,35.48,35.32,35.84,34.96,35.03,35.32,35.48,35.32,6.88,19.38,6.03,20.22,35.84,33.73,36.41,33.16,6.88,17.55,6.88,19.38,35.84,34.96,35.84,33.73,6.03,20.22,6.03,22.5,36.41,33.16,36.42,33.16,6.03,22.5,6.03,24.47,6.03,24.47,7.35,25.8]],["/DTR_CONN","B",0.25,[31.2,35.3,26.9,31.0,15.3,25.8,7.35,25.8,20.5,31.0,15.3,25.8,35.0,35.3,31.2,35.3,35.03,35.32,35.0,35.3,26.9,31.0,20.5,31.0]],["Net-(C7-Pad2)","F",0.25,[59.5,20.25,63.55,20.25]],["/Buzzer","F",0.25,[59.5,23.2,59.5,24.85,41.68,51.33,41.6,51.25,41.68,51.35,41.68,51.33,41.6,51.25,41.6,48.0]],["/Buzzer","B",0.25,[59.5,24.85,59.5,28.44,59.5,28.44,45.15,42.79,45.15,49.9,43.45,51.6,43.45,51.6,41.93,51.6,41.93,51.6,41.68,51.35,45.15,42.79,45.15,49.9]],["/R_LED2","F",0.25,[18.5,52.91,18.5,54.29,38.4,48.0,23.41,48.0,23.41,48.0,18.5,52.91]],["/R_LED4","F",0.25,[60.5,31.75,62.29,31.75,44.0,48.0,47.25,48.0,59.5,32.75,60.5,31.75]],["/R_LED4","B",0.25,[47.25,48.0,59.5,35.75,59.5,35.75,59.5,32.75]],["/CY7TX_MCURX","F",0.25,[40.0,38.5,40.0,39.5,40.05,38.45,40.0,38.5,35.1,32.73,35.1,33.5,40.07,37.4,40.05,37.43,40.05,37.43,40.05,38.45,55.44,7.83,55.44,10.86,55.44,10.86,54.05,12.25,36.5,31.33,35.1,32.73]],["/CY7TX_MCURX","B",0.25,[39.45,33.55,39.4,33.5,39.4,33.5,45.45,33.5,40.07,37.4,39.45,36.78,35.1,33.5,39.4,33.5,39.45,36.78,39.45,33.55,54.05,12.25,48.5,17.8,48.5,17.8,48.5,30.45,45.45,33.5,48.5,30.45]],["/B_LED1","F",0.25,[15.95,28.05,15.95,26.24,15.95,26.24,15.71,26.0,36.95,40.95,33.95,40.95]],["/B_LED1","B",0.25,[15.95,32.95,15.95,28.05,33.95,40.95,23.95,40.95,23.95,40.95,15.95,32.95]],["/B_LED4","F",0.25,[65.15,26.0,77.5,26.0,50.2,40.95,65.15,26.0,45.45,40.95,50.2,40.95]],["/CY7RX_MCUTX","F",0.25,[47.01,31.13,47.0,31.12,45.12,33.02,47.01,31.13,39.1,31.33,39.1,32.44,47.0,31.12,47.0,27.75,57.98,13.52,47.0,24.5,39.1,32.44,39.68,33.02,39.2,38.1,39.15,38.05,39.68,33.02,45.12,33.02,57.98,7.83,57.98,13.52,39.2,39.5,39.2,38.1]],["/CY7RX_MCUTX","B",0.25,[35.58,34.25,33.9,34.25,47.0,24.5,47.0,27.75,39.15,37.82,35.58,34.25,33.9,34.25,33.25,33.6,39.15,38.05,39.15,37.82,33.25,33.6,33.25,29.55,35.05,27.75,47.0,27.75,33.25,29.55,35.05,27.75]],["/G_LED2","F",0.25,[32.21,57.25,40.0,49.46,40.0,49.46,40.0,48.0]],["/BP3","F",0.25,[51.55,38.05,50.65,37.15,43.5,37.15,43.2,37.45,50.65,37.15,43.5,37.15,53.05,59.7,53.05,60.8,53.05,60.8,56.0,63.75,56.0,76.25,56.0,63.75,62.29,63.75,56.0,63.75,43.2,37.45,43.2,39.5,56.9,40.6,54.65,38.35]],["/BP3","B",0.25,[54.65,38.35,51.85,38.35,51.85,38.35,51.55,38.05,53.05,59.7,56.9,55.85,56.9,55.85,56.9,40.6]],["/LED_VERT","F",0.25,[47.04,35.25,43.5,35.25,41.6,37.15,41.6,39.5,43.5,35.25,41.6,37.15]],["/BP4","F",0.25,[46.98,41.75,47.23,41.5,58.76,40.51,58.76,41.5,58.13,38.5,58.13,39.88,45.45,41.75,46.98,41.75,58.13,39.88,58.76,40.51,47.23,41.5,58.76,41.5,58.76,41.5,62.5,41.5,62.5,41.5,75.0,41.5]],["/B_LED2","F",0.25,[39.2,49.36,39.2,48.0,26.0,50.04,38.52,50.04,38.52,50.04,39.2,49.36]],["/BP1","F",0.25,[5.75,46.0,18.25,46.0,21.29,46.0,21.29,44.41,21.29,44.41,22.0,43.7,25.3,43.7,25.35,43.75,42.4,37.55,42.4,39.5,18.25,46.0,21.29,46.0,22.0,43.7,25.3,43.7]],["/BP1","B",0.25,[42.4,37.55,42.35,37.6,43.85,40.5,43.85,37.05,25.82,43.28,41.07,43.28,41.07,43.28,43.85,40.5,25.35,43.75,25.82,43.28,43.85,37.05,42.9,37.05,42.9,37.05,42.4,37.55]],["/G_LED3","F",0.25,[42.4,52.84,42.4,48.0,46.57,54.5,44.06,54.5,44.06,54.5,42.4,52.84]],["/BP2","F",0.25,[27.0,64.0,33.46,64.0,46.25,37.85,44.75,37.85,33.46,64.0,33.5,64.04,33.5,64.04,35.16,64.04,27.0,76.5,27.0,64.0,44.75,37.85,44.0,38.6,47.4,39.0,46.25,37.85,35.16,64.04,35.4,63.8,44.0,38.6,44.0,39.5,35.4,63.8,35.4,63.35]],["/BP2","B",0.25,[35.4,63.35,35.4,51.9,35.4,51.9,47.55,39.75,47.55,39.15,47.4,39.0,47.55,39.75,47.55,39.15]],["/R_LED1","F",0.25,[24.71,35.0,27.49,37.78,38.4,38.22,38.4,39.5,27.49,37.78,37.96,37.78,37.96,37.78,38.4,38.22]],["/G_LED1","F",0.25,[20.26,32.02,22.28,32.02,23.29,37.19,27.85,41.75,27.85,41.75,36.95,41.75,20.24,32.0,20.26,32.02,22.28,32.02,23.29,33.03,23.29,33.03,23.29,37.19,18.71,32.0,20.24,32.0]],["/R_LED3","F",0.25,[43.83,50.25,43.2,49.62,43.2,49.62,43.2,48.0,52.75,50.25,43.83,50.25]],["/B_LED3","F",0.25,[42.82,58.0,40.8,55.98,40.8,55.98,40.8,48.0,46.54,58.0,42.82,58.0]],["/G_LED4","F",0.25,[56.45,46.55,58.76,44.24,45.45,46.55,56.45,46.55,77.67,36.76,77.67,34.84,77.67,34.84,77.5,34.67]],["/G_LED4","B",0.25,[77.65,36.78,77.67,36.76,76.84,44.24,77.65,43.43,58.76,44.24,76.84,44.24,77.65,43.43,77.65,36.78]],["/CY_USBDM","F",0.25,[44.81,22.6,45.6,22.6,44.3,23.11,44.81,22.6,44.3,24.25,44.3,23.11]],["/CY_USBDM","B",0.25,[41.27,15.29,41.27,17.83,45.6,22.6,45.85,22.6,41.27,17.83,41.25,17.85,44.55,18.5,41.9,18.5,45.85,22.6,46.1,22.35,46.1,20.05,44.55,18.5,41.9,18.5,41.25,17.85,46.1,22.35,46.1,20.05]],["/CY_USBDP","F",0.25,[41.27,13.29,45.41,13.29,47.2,15.08,47.2,22.8,47.2,22.8,45.75,24.25,45.41,13.29,47.2,15.08,45.75,24.25,44.95,24.25]],["/CY_USBDP","B",0.25,[41.28,13.3,41.27,13.29]],["Net-(R1-Pad1)","F",0.25,[12.79,30.21,12.75,30.25,12.79,26.0,12.79,30.21]],["Net-(R2-Pad1)","F",0.25,[12.75,31.75,15.54,31.75,15.54,31.75,15.79,32.0]],["Net-(R3-Pad2)","F",0.25,[10.5,35.0,9.75,34.25,9.75,34.25,9.75,31.75,21.79,35.0,10.5,35.0]],["Net-(R4-Pad1)","F",0.25,[49.96,35.25,49.96,29.54,49.96,29.54,50.0,29.5]],["Net-(R5-Pad2)","F",0.25,[65.21,31.75,70.0,31.75]],["Net-(R6-Pad1)","F",0.25,[73.0,31.75,77.5,31.75]],["Net-(R7-Pad1)","F",0.25,[73.0,30.25,74.5,30.25,74.5,30.25,75.82,28.92,75.82,28.92,77.5,28.92]],["Net-(R8-Pad1)","F",0.25,[26.0,52.96,26.0,55.75]],["Net-(R9-Pad1)","F",0.25,[26.0,57.25,29.29,57.25]],["Net-(R10-Pad2)","F",0.25,[18.5,57.21,22.96,57.21,22.96,57.21,23.0,57.25]],["Net-(R11-Pad1)","F",0.25,[49.46,58.0,52.47,58.0,52.75,57.72,52.75,56.0,52.47,58.0,52.75,57.72]],["Net-(R12-Pad1)","F",0.25,[49.5,54.5,52.75,54.5]],["Net-(R13-Pad2)","F",0.25,[55.75,50.33,55.68,50.25,55.75,54.5,55.75,50.33]],["Net-(J3-Shield)","F",0.25,[29.72,12.0,30.97,10.75,30.97,10.75,34.0,10.75]],["Net-(J3-Shield)","B",0.25,[34.0,10.75,46.0,10.75]]];
+const JRC_VIAS=[[51.41,8.26,"GND"],[42.71,22.52,"GND"],[31.09,53.04,"GND"],[61.53,27.08,"GND"],[40.5,29.0,"GND"],[38.13,56.31,"GND"],[48.94,43.48,"GND"],[40.86,26.58,"GND"],[14.18,78.26,"GND"],[71.43,35.04,"GND"],[63.02,35.15,"GND"],[77.05,78.64,"GND"],[64.0,67.66,"GND"],[76.99,21.01,"GND"],[67.18,34.94,"GND"],[23.15,51.69,"GND"],[3.61,2.58,"GND"],[29.26,6.06,"GND"],[75.63,54.26,"GND"],[19.0,23.0,"GND"],[34.9,42.5,"GND"],[26.23,46.81,"GND"],[66.76,78.41,"GND"],[67.71,3.25,"GND"],[23.39,12.17,"GND"],[54.07,43.96,"GND"],[40.28,67.73,"GND"],[55.25,20.1,"GND"],[63.16,54.02,"GND"],[27.0,21.0,"GND"],[9.23,20.24,"GND"],[4.22,19.07,"GND"],[40.71,78.2,"GND"],[5.65,33.87,"GND"],[37.78,29.0,"GND"],[40.97,22.56,"GND"],[19.88,60.16,"GND"],[21.83,41.86,"GND"],[1.61,78.31,"GND"],[72.79,27.43,"+5V"],[60.0,29.5,"+5V"],[4.4,52.65,"+5V"],[40.85,19.5,"+5V"],[66.75,30.3,"+5V"],[20.7,52.55,"+5V"],[24.7,32.35,"/XTAL2"],[35.1,46.6,"/XTAL2"],[22.05,37.65,"/XTAL2"],[26.6,45.3,"/XTAL2"],[24.25,39.95,"/XTAL1"],[27.75,36.15,"/XTAL1"],[7.35,25.8,"/DTR_CONN"],[35.03,35.32,"/DTR_CONN"],[59.5,24.85,"/Buzzer"],[41.68,51.35,"/Buzzer"],[47.25,48.0,"/R_LED4"],[59.5,32.75,"/R_LED4"],[35.1,33.5,"/CY7TX_MCURX"],[40.07,37.4,"/CY7TX_MCURX"],[54.05,12.25,"/CY7TX_MCURX"],[33.95,40.95,"/B_LED1"],[15.95,28.05,"/B_LED1"],[39.15,38.05,"/CY7RX_MCUTX"],[47.0,27.75,"/CY7RX_MCUTX"],[47.0,24.5,"/CY7RX_MCUTX"],[54.65,38.35,"/BP3"],[56.9,40.6,"/BP3"],[53.05,59.7,"/BP3"],[51.55,38.05,"/BP3"],[25.35,43.75,"/BP1"],[42.4,37.55,"/BP1"],[47.4,39.0,"/BP2"],[35.4,63.35,"/BP2"],[58.76,44.24,"/G_LED4"],[77.67,36.76,"/G_LED4"],[45.6,22.6,"/CY_USBDM"]];
+const JRC_REFS=[["U3",54.25,55.25,90],["R10",20.33,55.75,90],["R12",48.04,56.33,0],["R17",56.3,37.04,90],["C5",7.5,20.65,0],["C6",3.15,28.25,90],["IC1",41.2,43.75,0],["Y2",26.85,26.25,0],["IC3",40.72,27.79,90],["C1",44.5,22.6,0],["R16",63.75,61.92,0],["C9",37.22,20.6,0],["R6",79.33,33.21,90],["R5",63.75,29.92,0],["R11",48.0,59.83,0],["R3",23.25,36.83,0],["C7",57.65,21.72,90],["H2",72.0,67.85,0],["D2",14.31,20.1,0],["U6",50.75,28.0,0],["H4",72.0,3.85,0],["U1",11.25,31.0,90],["H3",8.0,3.85,0],["C4",30.53,19.15,0],["H1",8.0,67.85,0],["X1",67.9,20.25,0],["SW2",24.5,70.25,90],["U4",71.5,31.0,90],["C8",28.25,10.15,0],["R2",17.25,30.17,0],["S1",21.86,5.03,0],["J1",59.25,7.83,0],["R13",54.21,48.42,0],["R4",48.5,37.08,0],["R8",24.17,51.5,90],["J3",31.12,7.79,90],["SW3",53.5,70.0,90],["D1",7.81,19.95,0],["R15",22.75,44.17,0],["R18",16.75,10.17,0],["R1",14.25,24.17,0],["R9",30.75,55.42,0],["SW4",68.75,44.0,0],["R14",35.33,65.5,90],["C3",23.22,23.1,0],["C2",39.0,36.85,0],["SW1",12.0,43.5,0],["U2",24.5,56.5,90],["C10",34.85,44.97,90],["R7",75.67,27.46,90]];
+const JRC_LOGO="410 6098,405 6101,380 6101;1842 5964,1856 5964,1852 5966,1820 5965;380 6092,384 6093,375 6095;653 5965,665 5966,638 6108,613 6108,610 6100,635 5968;369 6072,413 6076,374 6076;375 6098,379 6100,371 6099;895 5920,890 5926,884 5926,890 5913,899 5912;380 6008,387 6015,380 6011;397 6092,399 6094,392 6094;1079 5912,1082 5915,1077 5924,1067 5927,1073 5915;1627 5924,1628 5926,1623 5924;440 6082,440 6086,436 6085;510 6099,512 6101,506 6101;716 5965,725 5967,699 6105,694 6108,672 6107,671 6096,696 5968;1114 6100,1119 6105,1112 6111,1108 6105;1845 5972,1850 5973,1848 5975,1837 5975;434 6086,439 6089,434 6089;429 6019,435 6024,427 6024;353 6098,356 6100,351 6099;525 6088,527 6089,523 6090;1855 5969,1857 5972,1853 5975;823 6100,829 6107,820 6112,817 6104;978 5914,980 5915,981 5921,973 5925,970 5917;443 6084,447 6089,444 6092;1805 5958,1805 5962,1800 5965,1787 5964,1801 5963;661 5912,667 5915,672 5920,673 5935,664 5949,650 5952,641 5944,641 5930,649 5917;1684 5973,1685 5975,1682 5977;915 6006,919 6009,920 6015,912 6017,908 6012;1259 6006,1263 6009,1264 6015,1256 6017,1252 6012;1283 5915,1288 5917,1288 5924,1278 5922,1278 5916;420 6140,422 6142,419 6143;1664 5964,1666 5966,1661 5967;435 5997,436 6002,433 6005;380 6153,395 6158,387 6159,376 6153;1925 6091,1946 6092,1947 6101,1924 6101,1924 6114,1941 6114,1943 6119,1941 6124,1924 6124,1924 6140,1945 6142,1946 6151,1913 6151,1913 6093;1543 5972,1545 5979,1541 5975;431 6028,429 6032,424 6033;1678 5964,1682 5967,1670 5965;597 5989,598 6003,597 5999,593 5999;434 6011,438 6016,433 6020,436 6016;721 5912,732 5920,733 5935,724 5948,710 5953,701 5944,701 5930,709 5917;1440 6151,1437 6156,1441 6157,1437 6159,1436 6155;1529 5998,1532 6000,1526 6002;566 6095,569 6097,564 6100,563 6098,566 6099;391 5992,387 5998,378 6001;421 6048,424 6051,418 6053;424 6077,427 6078,425 6088,422 6078;1453 6130,1455 6134,1452 6131,1450 6134;1497 6050,1500 6052,1498 6058,1495 6054,1499 6053;1527 6005,1524 6013,1520 6014;1538 5978,1540 5983,1536 5991,1539 5985,1533 5987;442 6021,450 6027,441 6031,444 6024,439 6026;511 6070,510 6075,505 6075,505 6072;1442 6145,1445 6150,1443 6152;1875 6091,1887 6093,1897 6103,1899 6116,1898 6137,1887 6150,1860 6151,1859 6120,1871 6120,1871 6140,1882 6139,1886 6136,1887 6112,1882 6104,1871 6101,1871 6120,1859 6120,1860 6093;492 6004,491 6012,487 6015;368 6110,367 6113,372 6113,375 6117,366 6114;2053 6116,2052 6140,2046 6149,2031 6152,2018 6145,2015 6131,2016 6092,2025 6092,2029 6139,2036 6141,2041 6135,2042 6091,2053 6091;440 6129,445 6135,438 6139,438 6135,443 6134;1757 5999,1755 6042,1738 6063,1727 6068,1709 6069,1694 6063,1683 6053,1677 6039,1676 6000,1690 5999,1690 5964,1694 6038,1696 6045,1703 6051,1724 6053,1732 6049,1738 6041,1741 5964,1757 5964;479 5980,479 5983,486 5984,481 5991,477 5985;1451 6137,1445 6145,1444 6141;481 5969,486 5975,483 5973,480 5976;402 6152,404 6158,403 6154,397 6158,396 6155;1621 5964,1624 5966,1613 5968,1614 5965;1519 6017,1520 6021,1516 6024,1518 6020,1515 6019;554 5968,561 5969,554 5970,552 5972,557 5971,552 5974,548 5968;1185 6125,1186 6149,1192 6156,1189 6161,1178 6158,1175 6111,1169 6103,1172 6100,1185 6099;525 5974,526 5981,524 5983,522 5977;1108 5939,1109 5964,1114 5970,1111 5976,1103 5975,1100 5971,1098 5925,1092 5918,1093 5913,1107 5912;347 6100,354 6104,351 6108,352 6104;1208 6123,1209 6149,1217 6155,1214 6161,1204 6161,1201 6157,1199 6111,1192 6102,1208 6099;388 6029,395 6047,390 6046,387 6042;517 6082,521 6084,515 6089,512 6085,520 6084,512 6084;447 6029,449 6032,439 6041;981 5950,982 5965,988 5967,989 5973,964 5973,963 5967,970 5964,971 5947,970 5943,963 5941,963 5935,980 5934;1817 5987,1821 6051,1826 6056,1834 6058,1861 6054,1853 6061,1821 6067,1811 6065,1805 6059,1803 6016,1815 6005;1614 5932,1615 5942,1622 5945,1622 5948,1631 5950,1616 5948,1610 5936;1118 6136,1119 6151,1126 6153,1126 6160,1101 6160,1101 6154,1109 6151,1109 6137,1108 6130,1101 6128,1101 6122,1118 6121;1250 6027,1264 6028,1265 6056,1271 6060,1270 6067,1245 6066,1246 6061,1254 6055,1253 6037,1245 6033,1246 6028;442 6119,445 6123,439 6125,438 6123;919 6043,919 6057,926 6061,927 6066,902 6067,902 6060,909 6057,910 6044,909 6037,901 6034,902 6029,919 6027;829 6136,829 6150,835 6154,835 6160,810 6160,810 6153,818 6151,818 6139,817 6131,810 6128,810 6122,829 6121;1289 5950,1291 5964,1296 5967,1297 5972,1272 5973,1272 5968,1278 5965,1279 5944,1272 5941,1272 5935,1289 5934;431 6108,436 6111,433 6122,429 6116,430 6112,430 6117,433 6114;378 6035,383 6036,375 6042,371 6042,367 6035,376 6040,378 6039,374 6035;430 6124,436 6127,428 6130,422 6138,427 6126,431 6127,429 6124,427 6126;1185 5934,1194 5937,1195 5948,1189 5951,1185 5942,1178 5942,1173 5948,1173 5959,1179 5966,1194 5965,1195 5971,1186 5975,1173 5974,1163 5965,1163 5947,1170 5937;459 5969,465 5976,463 5979,457 5979,462 5976,454 5974,455 5971,458 5974;588 6066,592 6069,587 6075,584 6070,590 6071,590 6068,585 6069;366 6054,365 6058,369 6058,370 6062,367 6069,364 6060,363 6062,360 6059,356 6064;2099 6091,2105 6094,2091 6121,2104 6150,2096 6151,2084 6135,2074 6151,2066 6152,2065 6145,2078 6122,2064 6092,2074 6092,2084 6109,2093 6093;1671 6098,1679 6107,1678 6109,1667 6112,1677 6117,1672 6119,1667 6116,1665 6108,1665 6105,1675 6105,1671 6101,1665 6105;1139 5934,1152 5940,1154 5957,1128 5959,1137 5967,1151 5965,1153 5971,1148 5974,1127 5973,1119 5960,1120 5946,1136 5949,1144 5948,1139 5941,1130 5946,1120 5946,1127 5936;516 5980,517 5984,523 5985,527 5989,521 5991,514 5984,507 5988;471 5967,475 5971,470 5969,469 5975,469 5971,464 5974,467 5969,463 5969;1633 5927,1637 5931,1635 5934,1637 5937,1631 5934,1635 5930;1982 6091,1989 6095,2004 6151,1995 6151,1987 6134,1974 6133,1967 6150,1959 6152,1958 6147,1965 6121,1984 6121,1980 6110,1977 6121,1965 6121,1974 6091;1823 6091,1836 6093,1842 6100,1843 6116,1836 6127,1845 6147,1843 6152,1836 6151,1820 6128,1817 6131,1815 6150,1807 6151,1806 6108,1816 6108,1818 6115,1822 6117,1829 6115,1832 6108,1830 6103,1822 6101,1818 6102,1816 6108,1806 6108,1806 6091;830 6027,841 6032,846 6043,843 6049,820 6052,827 6060,843 6059,843 6065,835 6068,818 6066,810 6052,810 6041,835 6041,834 6037,829 6034,820 6041,810 6041,818 6030;1772 6089,1782 6093,1790 6102,1792 6132,1790 6140,1785 6147,1770 6153,1760 6150,1754 6143,1750 6122,1762 6122,1763 6137,1774 6141,1781 6131,1779 6106,1773 6101,1766 6104,1762 6122,1750 6122,1750 6116,1755 6097,1763 6091;1035 6026,1045 6029,1052 6034,1053 6055,1045 6067,1030 6068,1019 6061,1017 6048,1026 6048,1028 6056,1036 6060,1043 6054,1042 6039,1037 6036,1030 6037,1026 6048,1017 6048,1017 6040,1023 6030;1658 6091,1659 6115,1650 6119,1645 6115,1644 6107,1647 6107,1649 6113,1653 6114,1654 6104,1650 6102,1647 6107,1644 6105,1649 6099,1655 6098;1013 5934,1024 5938,1028 5949,1028 5958,1003 5960,1011 5967,1026 5965,1027 5972,1014 5976,999 5971,993 5957,994 5948,1009 5950,1019 5948,1018 5944,1011 5941,1004 5948,994 5948,1001 5937;1394 6026,1406 6033,1409 6050,1384 6052,1391 6060,1407 6059,1406 6065,1393 6069,1384 6067,1377 6061,1375 6045,1375 6041,1400 6041,1399 6038,1392 6034,1385 6041,1375 6041,1380 6030;1239 6119,1252 6126,1256 6144,1234 6144,1231 6147,1237 6152,1254 6152,1254 6157,1249 6160,1230 6160,1221 6148,1221 6135,1247 6135,1244 6130,1239 6128,1234 6130,1231 6135,1221 6135,1228 6123;1419 5933,1431 5940,1435 5951,1431 5958,1409 5959,1417 5967,1433 5966,1431 5973,1417 5976,1403 5968,1400 5950,1424 5948,1424 5944,1417 5941,1410 5948,1400 5948,1407 5937;576 5976,577 5990,574 5989,570 5982;1073 5933,1087 5941,1088 5958,1063 5960,1072 5967,1085 5965,1088 5970,1084 5974,1071 5976,1057 5968,1054 5951,1054 5948,1079 5948,1078 5944,1071 5941,1064 5948,1054 5948,1061 5937;1151 6119,1163 6125,1167 6140,1141 6146,1146 6152,1163 6152,1164 6159,1142 6160,1132 6149,1132 6134,1148 6136,1157 6135,1155 6130,1150 6128,1142 6134,1132 6134,1138 6124;566 5967,569 5973,571 5969,576 5973,564 5974,568 5979,559 5973,564 5972;417 6043,418 6046,414 6055,413 6052,407 6055,409 6049,414 6049,412 6045,417 6046;1464 6112,1468 6112,1460 6115,1464 6120,1459 6125,1457 6117;1554 5955,1556 5958,1547 5968,1546 5964,1549 5967,1550 5965,1549 5962,1546 5964,1548 5962,1554 5962,1551 5957;888 5934,900 5938,905 5952,901 5958,879 5959,885 5966,901 5966,901 5973,888 5976,873 5969,869 5954,870 5947,895 5949,887 5941,880 5947,870 5947,877 5936;378 5985,380 5990,376 5989,375 6000,373 5998,370 6003,364 6004,369 6001,370 5997;1716 6091,1728 6092,1735 6099,1740 6138,1729 6151,1701 6151,1701 6133,1711 6133,1711 6139,1715 6140,1724 6139,1728 6134,1725 6127,1717 6124,1712 6126,1711 6133,1701 6133,1700 6108,1711 6108,1711 6112,1714 6113,1723 6112,1724 6107,1722 6103,1715 6101,1711 6102,1711 6108,1700 6108,1700 6091;1226 6016,1231 6025,1240 6030,1238 6035,1229 6036,1231 6056,1240 6064,1239 6068,1233 6069,1223 6065,1220 6038,1212 6031,1213 6028,1220 6026,1221 6017;354 6146,362 6152,371 6154,364 6158,356 6158,358 6154,367 6153,358 6154;485 6021,491 6023,487 6023,483 6028,488 6026,485 6032,490 6032,480 6033;1213 5923,1216 5925,1218 5933,1227 5936,1226 5942,1217 5942,1218 5963,1228 5969,1225 5975,1216 5975,1211 5972,1207 5944,1201 5940,1207 5932,1209 5924;864 6016,868 6026,876 6030,876 6035,869 6036,868 6040,868 6059,878 6061,877 6067,872 6069,859 6062,856 6038,850 6033,851 6028,856 6026,858 6018;1580 5913,1573 5929,1571 5927,1567 5931,1572 5920,1576 5920,1574 5917;1014 6120,1023 6122,1024 6132,1019 6133,1010 6126,1004 6132,1022 6142,1025 6152,1016 6161,996 6160,993 6154,996 6147,1007 6155,1014 6151,996 6139,994 6128,1000 6121;838 5913,859 5916,857 5933,851 5934,846 5923,830 5926,823 5934,823 5955,833 5965,846 5965,850 5963,850 5956,839 5952,838 5946,860 5944,860 5969,855 5974,828 5974,819 5968,813 5958,811 5938,815 5927,824 5917;341 6106,355 6111,346 6117,348 6110,342 6115,344 6110,337 6112,335 6118,335 6114,340 6111;588 6077,580 6090,573 6086,570 6091,575 6093,567 6092,576 6082,578 6080,576 6085,578 6086,582 6079;1046 6108,1048 6120,1056 6123,1056 6128,1049 6130,1048 6134,1049 6149,1057 6154,1056 6161,1040 6157,1036 6131,1030 6127,1031 6122,1036 6119,1038 6111;956 6136,958 6151,968 6150,971 6132,965 6128,965 6122,982 6121,983 6148,987 6154,987 6160,976 6161,973 6157,961 6161,950 6159,946 6150,945 6131,940 6123,956 6121;1511 6024,1515 6031,1509 6041,1502 6042,1503 6038,1506 6041,1511 6033,1507 6033,1510 6028,1511 6031,1513 6031;1092 6119,1096 6122,1095 6129,1084 6131,1079 6137,1080 6151,1087 6153,1088 6160,1064 6160,1069 6139,1064 6122,1075 6121,1079 6126;1337 6042,1340 6058,1351 6057,1352 6039,1346 6035,1346 6029,1363 6027,1364 6055,1368 6061,1368 6067,1356 6067,1354 6063,1342 6069,1332 6066,1328 6060,1326 6038,1321 6035,1321 6029,1337 6027;1637 6015,1637 6066,1622 6066,1623 6000,1629 6000,1626 5997,1623 6000,1623 5976,1626 5995,1633 5994,1634 5980,1630 5977,1635 5971,1630 5964,1637 5964;1361 5948,1364 5965,1375 5964,1378 5959,1379 5946,1372 5940,1371 5935,1388 5934,1388 5962,1394 5968,1394 5973,1383 5974,1380 5970,1367 5976,1357 5974,1353 5967,1352 5944,1346 5941,1346 5936,1361 5934;922 6099,930 6099,931 6148,936 6159,930 6161,921 6157,905 6161,897 6156,893 6145,903 6145,904 6149,909 6151,918 6151,919 6132,915 6129,908 6130,904 6134,903 6145,893 6145,893 6131,903 6121,920 6122,920 6110,913 6102;1262 5934,1266 5935,1266 5943,1253 5946,1249 5954,1250 5964,1258 5968,1259 5973,1235 5973,1240 5952,1235 5935,1246 5934,1250 5939;405 5969,408 5971,405 5973,411 5975,397 5988,399 5982,397 5973,401 5981,406 5978,403 5971;1336 5930,1339 5981,1344 5991,1323 5993,1321 5989,1328 5984,1329 5973,1318 5976,1308 5973,1303 5966,1302 5954,1312 5954,1315 5964,1325 5966,1329 5959,1329 5946,1325 5943,1318 5943,1314 5946,1312 5954,1302 5954,1303 5945,1311 5935,1322 5934,1330 5937;378 6045,403 6054,377 6059,381 6053,373 6055,371 6052,392 6053,375 6052,381 6048;1088 6026,1092 6029,1093 6036,1080 6039,1076 6048,1077 6056,1085 6061,1086 6066,1062 6067,1067 6046,1062 6029,1073 6028,1078 6032;1311 6024,1313 6029,1314 6074,1319 6085,1297 6087,1295 6080,1302 6077,1304 6067,1292 6069,1283 6066,1278 6059,1277 6049,1287 6049,1290 6057,1300 6058,1302 6038,1292 6037,1287 6049,1277 6049,1278 6038,1286 6028,1294 6026,1306 6029;1004 6004,1008 6006,1009 6011,1001 6015,1000 6025,1009 6028,1010 6033,1008 6036,1000 6036,1000 6053,1002 6059,1007 6061,1008 6066,986 6067,984 6064,989 6056,989 6042,984 6029,988 6025,993 6009;1189 6026,1203 6032,1205 6056,1210 6063,1208 6067,1195 6065,1180 6069,1171 6062,1170 6058,1186 6061,1195 6056,1192 6050,1184 6053,1181 6058,1170 6058,1174 6048,1195 6042,1193 6036,1183 6037,1179 6041,1173 6039,1175 6030;941 5934,951 5940,953 5963,957 5973,937 5972,943 5964,943 5953,941 5945,934 5942,928 5945,926 5951,930 5973,912 5973,917 5952,912 5935,927 5936;415 6142,413 6149,421 6154,417 6151,415 6156,408 6148,407 6151,412 6155,408 6157,405 6148;869 6119,881 6127,882 6149,886 6154,886 6160,867 6158,866 6155,872 6150,873 6141,871 6131,866 6129,855 6134,856 6150,861 6155,861 6159,842 6160,847 6140,842 6122,856 6123;437 6029,439 6032,434 6034,437 6037,428 6045,436 6041,436 6044,429 6047,424 6041,428 6042,430 6038,424 6040,433 6037;960 6026,972 6033,974 6056,978 6061,978 6066,958 6066,958 6061,964 6057,964 6046,962 6038,956 6036,950 6037,947 6042,947 6056,952 6061,952 6066,934 6067,937 6046,933 6028,948 6030;543 5969,542 5973,548 5971,547 5974,542 5977,539 5971,533 5973,531 5979,535 5981,528 5986,532 5972;345 6128,343 6133,345 6142,350 6143,349 6156,349 6151,346 6153,341 6150,347 6149,339 6139,341 6134,335 6134;417 5968,430 5970,430 5977,435 5975,430 5982,437 5983,433 5993,427 5976,418 5969,411 5972,413 5970,411 5968;484 6077,489 6082,493 6079,493 6091,504 6095,503 6101,497 6096,503 6097,502 6094,497 6096,489 6090,487 6088,491 6085,484 6083,485 6079,481 6080;1124 6026,1135 6030,1147 6027,1156 6029,1165 6067,1147 6066,1151 6044,1149 6038,1144 6036,1139 6037,1138 6042,1140 6066,1124 6067,1127 6043,1122 6036,1115 6038,1113 6041,1113 6056,1117 6066,1099 6067,1104 6046,1099 6029;502 5994,502 6000,508 5996,513 6004,514 6000,521 5997,517 6005,519 6009,572 6011,523 6012,514 6015,518 6020,508 6018,513 6013,510 6010,517 6014,509 6003,500 6004,500 5996;1492 6058,1496 6062,1478 6094,1473 6094,1473 6099,1470 6100,1472 6104,1465 6109,1473 6091,1478 6091,1477 6089,1473 6091,1478 6080,1482 6083,1485 6075,1488 6074,1485 6071,1493 6064";
+</script>
+<script>
+/* JRC — Module Joueur (EQ15), carte V1 telle que routée dans KiCad (JRC.kicad_pcb) et photographiée (dossier Travail/Photos).
+   Unités : mm. Repère carte (KiCad) : bx 0..80 vers la droite, by 0..80 vers le bas, by = 0 = bord du connecteur USB.
+   Monde : x = XB + by (le joueur est au bord x = XB + 80, en bas à droite), y = YB + 80 - bx, z vers le haut.
+   La carte repose sur 4 entretoises nylon M3 (trous H1..H4) sur un tapis antistatique bleu (comme sur la photo).
+
+   VÉRITÉ (schéma, PCB, nomenclature, programme JRC_MJ.ino) :
+   - USB 5 V par J3 (USB-B Lumberg 2411 02, au ras du bord, axe à 40 mm). Blindage -> C8 -> GND.
+   - IC3 CY7C65213 : USB <-> UART 115200 8N1. TXD -> PD0 (RXD du MCU), RXD <- PD1. DTR# -> C5 100 nF -> RESET (reset auto).
+   - IC1 ATmega328P-AU 16 MHz (Y2 ABM7 16 MHz, C3/C4 22 pF). R18 100 k tire RESET à +5 V, D1/D2 BAT54S écrêtent.
+   - S1 (MC32882, bas profil) : bouton reset. J1 : TX, RX, RESET, GND.
+   - SW1..SW4 (MCDTS2-4N 12 x 12, tige carrée) entre +5 V et PC4/PC2/PC3/PC0, rappel 100 k vers GND (R15, R14, R16, R17).
+   - U1..U4 LED RGB ASMB-MTB0 (surface noire), anode commune au +5 V, canal allumé = broche à 0.
+     Rouge 2,2 k, vert 6,8 k, bleu 1,2 k. U6 = LED d'état : seul le vert est câblé (R4 6,8 k, PC5).
+   - X1 piézo PKMCS0909E (9 x 9 x 1,9) sur PB1 via C7 1 uF, piloté par tone() : 880 Hz bon bouton, 110 Hz mauvais.
+   - Programme : trames R, A n c1 c2, B c1 c2, V i terminées par CR LF. Jeu A 2 s, jeu B 20 tirages ou 15 s.
+     Le programme actuel n'envoie PAS « E » en fin de jeu (le CDC V1.4 le demande) : mode « corrigé » possible.
+
+   PIÈCES (toutes dessinées) : tapis, 4 entretoises + 4 vis nylon, PCB vernis blanc, pastilles, pistes (relief / cuivre),
+   logo IUT + EQ_15 + repères en sérigraphie, J3 + fiche + câble, J1, S1, IC1, IC3, Y2, X1, U1..U4, U6, SW1..SW4,
+   R1..R18, C1..C10, D1, D2. */
+
+const XB = 40, YB = 7, ZM = 2, ZB = 8, ZT = 9.6, MW = 126, MD = 94;
+const G = (bx, by, z) => [XB + by, YB + 80 - bx, z];
+const lb = (bx0, by0, bx1, by1, z0, z1) => [[XB + by0, YB + 80 - bx1, z0], [XB + by1, YB + 80 - bx0, z1]];
+const rectB = (bx0, by0, bx1, by1, z) => on(PZ(z), rectUV(XB + by0, YB + 80 - bx1, XB + by1, YB + 80 - bx0));
+const ellB = (bx, by, r, z, n = 16) => on(PZ(z), ellUV(XB + by, YB + 80 - bx, r, r, n));
+const corners = (x0, y0, z0, x1, y1, z1) => { const o = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) o.push([x, y, z]); return o; };
+const bcorn = b => corners(b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2]);
+const mws = w => `style="stroke-width:${w.toFixed(3)}"`;
+const bx3 = (b, m, w = .5) => box(b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2], m, toneI, w);
+const FONT = 'Arial,Helvetica,sans-serif';
+// text lying on a horizontal face: reads along +bx (txZ) or along -by (txZv, KiCad angle 90)
+const txZ = (x, y, z, str, size, col = INK, weight = 700) => { const o = P(x, y, z);
+  return `<text transform="${txM(o, Dv(0,-1,0), Dv(1,0,0))}" font-size="${size}" fill="${col}" text-anchor="middle" font-family="${FONT}" font-weight="${weight}">${str}</text>`; };
+const txZv = (x, y, z, str, size, col = INK, weight = 700) => { const o = P(x, y, z);
+  return `<text transform="${txM(o, Dv(-1,0,0), Dv(0,-1,0))}" font-size="${size}" fill="${col}" text-anchor="middle" font-family="${FONT}" font-weight="${weight}">${str}</text>`; };
+const txB = (bx, by, z, str, size, col = INK, weight = 700, vert = false) => vert
+  ? txZv(...G(bx + size*.35, by, z), str, size, col, weight) : txZ(...G(bx, by + size*.35, z), str, size, col, weight);
+const nowPhase = d => `animation-delay:-${((performance.now()/1000) % d).toFixed(3)}s`;
+
+const MAT = { l:'#5d9ed6', m:'#4a86bf', d:'#356896' };
+const PCBM = { l:'#f7f6f0', m:'#e3dcc3', d:'#c4b993' };
+const BLK = { l:'#4b4744', m:'#34312e', d:'#211f1d' };
+const NYL = { l:'#57534f', m:'#3d3a37', d:'#282624' };
+const STEM = { l:'#e6e9ea', m:'#c4c9cb', d:'#8f979a' };
+const LEDB = { l:'#3f3c39', m:'#2c2a28', d:'#1c1b1a' };
+const CERB = { l:'#ece2c9', m:'#d3c6a6', d:'#a99b7c' };
+const MLCC = { l:'#dcbd90', m:'#c1a070', d:'#8f7350' };
+const RBODY = { l:'#3b3836', m:'#272523', d:'#171615' };
+const CHIP = { l:'#3d3936', m:'#2c2926', d:'#1d1b19' };
+const PLUGM = { l:'#5a5652', m:'#423f3c', d:'#2b2927' };
+const GOLD = { l:'#f3d58a', m:'#d8b45a', d:'#9b7a2c' };
+const PADC = '#d5d9d8', LEADC = '#cfd5d6', SILK = '#2c2926', CUC = '#c97c3b', HOLE = '#24211e';
+const LEDCOL = ['', '#ff3b2f', '#33e05c', '#ffd23a', '#3d7dff', '#ff40d4', '#3fe3ff', '#ffffff'];
+const COLNOM = ['éteinte', 'rouge', 'verte', 'jaune', 'bleue', 'magenta', 'cyan', 'blanche'];
+
+/* ---------- board data (from jrc_data.js) ---------- */
+const PADS = {}; for (const p of JRC_PADS) (PADS[p[0]] || (PADS[p[0]] = [])).push(p);
+const LOGO = JRC_LOGO.split(';').map(s => s.split(',').map(q => q.split(' ').map(v => +v/100)));
+const NETSEG = {}; for (const sg of JRC_SEGS) (NETSEG[sg[0]] || (NETSEG[sg[0]] = [])).push(sg);
+const VAL = { R1:'122', R7:'122', R8:'122', R11:'122', R2:'682', R4:'682', R6:'682', R9:'682', R12:'682', R3:'222', R5:'222', R10:'222', R13:'222',
+  R14:'104', R15:'104', R16:'104', R17:'104', R18:'104' };
+const PASS = [['C1',44.5,20.75,180],['C2',39,35,180],['C3',23.225,21.25,180],['C4',30.525,21,0],['C5',7.5,22.5,0],['C6',5,28.25,90],['C7',59.5,21.725,90],
+  ['C8',28.25,12,0],['C9',37.225,18.75,180],['C10',33,44.975,-90],['R1',14.25,26,0],['R2',17.25,32,0],['R3',23.25,35,180],['R4',48.5,35.25,180],
+  ['R5',63.75,31.75,0],['R6',77.5,33.213,-90],['R7',77.5,27.463,90],['R8',26,51.5,90],['R9',30.75,57.25,0],['R10',18.5,55.75,-90],['R11',48,58,180],
+  ['R12',48.037,54.5,180],['R13',54.213,50.25,0],['R14',33.5,65.5,-90],['R15',22.75,46,0],['R16',63.75,63.75,0],['R17',58.13,37.043,90],['R18',16.75,12,0]];
+const SWS = [[1, 12, 43.5], [2, 24.5, 70.25], [3, 53.5, 70], [4, 68.75, 44]];
+const LEDS = [['U1', 1, 11.25, 31], ['U2', 2, 24.5, 56.5], ['U3', 3, 54.25, 55.25], ['U4', 4, 71.5, 31], ['U6', 0, 50.75, 28]];
+const HOLES = [[8, 72], [72, 72], [8, 8], [72, 8]];
+const LEDNET = { 1:[['/R_LED1','Net-(R3-Pad2)'],['/G_LED1','Net-(R2-Pad1)'],['/B_LED1','Net-(R1-Pad1)']],
+  2:[['/R_LED2','Net-(R10-Pad2)'],['/G_LED2','Net-(R9-Pad1)'],['/B_LED2','Net-(R8-Pad1)']],
+  3:[['/R_LED3','Net-(R13-Pad2)'],['/G_LED3','Net-(R12-Pad1)'],['/B_LED3','Net-(R11-Pad1)']],
+  4:[['/R_LED4','Net-(R5-Pad2)'],['/G_LED4','Net-(R6-Pad1)'],['/B_LED4','Net-(R7-Pad1)']] };
+const LBL = { IC1:'IC1 ATMEGA328P', IC3:'IC3 CY7C65213', Y2:'Y2 QUARTZ 16M', J3:'J3 USB-B', J1:'J1 UART RST', S1:'S1 RESET',
+  X1:'X1 BUZZER', U6:'U6 LED ETAT', SW1:'SW1 BP1', SW2:'SW2 BP2', SW3:'SW3 BP3', SW4:'SW4 BP4', U1:'U1 LED1 RGB', U2:'U2 LED2 RGB',
+  U3:'U3 LED3 RGB', U4:'U4 LED4 RGB', R18:'R18 100K', C5:'C5 100NF DTR', D1:'D1 BAT54S', D2:'D2 BAT54S', C7:'C7 1UF',
+  R15:'R15 100K BAS', R14:'R14 100K BAS', R16:'R16 100K BAS', R17:'R17 100K BAS', R3:'R3 2,2K', R2:'R2 6,8K',
+  R1:'R1 1,2K', R4:'R4 6,8K', C3:'C3 22PF', C4:'C4 22PF', C8:'C8 BLINDAGE', C6:'C6 HORS SCH.', C9:'C9 100NF', C10:'C10 100NF',
+  C1:'C1 1UF', C2:'C2 4,7UF', H1:'H1 TROU M3', H2:'H2 TROU M3', H3:'H3 TROU M3', H4:'H4 TROU M3', PCB:'PCB 80X80', R5:'R5 2,2K', R6:'R6 6,8K', R7:'R7 1,2K',
+  R8:'R8 1,2K', R9:'R9 6,8K', R10:'R10 2,2K', R11:'R11 1,2K', R12:'R12 6,8K', R13:'R13 2,2K', C8b:'' };
+const KEYS = ['IC1','IC3','Y2','J3','J1','S1','X1','U6','SW1','U1','C5','R18','R15'];
+
+let ACC = '#f4b829', HL = new Set(), HLN = new Set(), ANCH = {};
+
+/* ---------- firmware simulation : JRC_MJ.ino as a state machine ---------- */
+const FW = { pwr:1, phase:'idle', boot:'', bootT0:0, bootEnd:0, rx:'', line:'', d:0, m:0, v:0, i:0, s:0, serial:151,
+  leds:[0,0,0,0], etat:1, buzz:0, g:null, fix:false, lastRx:-1e9, lastTx:-1e9, rstT:-1e9, g4:0 };
+const nowMs = () => performance.now();
+const pin = [0, 0, 0, 0, 0];              // physical buttons 1..4 (1 = pressed = HIGH)
+function post(msg){ try { if (parent !== window) parent.postMessage(msg, '*'); } catch (e) {} }
+function allOff(){ FW.leds = [0,0,0,0]; FW.etat = 0; buzz(0); FW.g4 = 0; }
+function buzz(fq){ FW.buzz = fq; snd(fq); }
+function sendTx(msg){ FW.lastTx = nowMs(); post({ type:'jrc-tx', text: msg + '\r\n' }); if (!EMBED) ui && ui.flash('Carte → PC : ' + msg, 2200); }
+function algoReset(){ buzz(0); FW.leds = [0,0,0,0]; FW.d = FW.m = FW.v = FW.i = 0; FW.s = 0; FW.etat = 1; }
+function setup(){ FW.leds = [0,0,0,0]; FW.g4 = 0; FW.line = ''; FW.rx = ''; algoReset(); FW.phase = 'idle'; post({ type:'jrc-boot' }); }
+function powerOn(){ const T = nowMs(); FW.pwr = 1; allOff(); FW.phase = 'boot'; FW.boot = 'por'; FW.bootT0 = T; FW.bootEnd = T + 70; kick(); }
+function powerOff(){ FW.pwr = 0; FW.phase = 'off'; FW.g = null; FW.rx = ''; FW.line = ''; allOff(); kick(); }
+function resetLow(){ if (!FW.pwr) return; FW.phase = 'reset'; FW.g = null; FW.rx = ''; FW.line = ''; allOff(); FW.rstT = nowMs(); kick(); }
+function resetHigh(){ if (!FW.pwr || FW.phase !== 'reset') return; const T = nowMs();
+  FW.phase = 'boot'; FW.boot = 'opti'; FW.bootT0 = T; FW.bootEnd = T + 1380; FW.rstT = T; kick(); }
+function recevoirTrame(){
+  while (FW.rx.length){ const c = FW.rx[0]; FW.rx = FW.rx.slice(1);
+    if (c === '\r' || c === '\n'){ if (FW.line.length){ const L = FW.line; FW.line = ''; return L; } }
+    else if (FW.line.length < 7) FW.line += c; }
+  return null;
+}
+function resetDemande(){ while (FW.rx[0] === '\r' || FW.rx[0] === '\n') FW.rx = FW.rx.slice(1); return FW.rx[0] === 'R'; }
+const inR = (c, a, b) => c >= a && c <= b;
+function algorithme(L, T){
+  const c0 = L[0], n = L.length;
+  if (c0 === 'R'){ if (n === 1) algoReset(); }
+  else if (c0 === 'A'){ if (n === 4 && inR(L[1], '1', '4') && inR(L[2], '0', '7') && inR(L[3], '0', '7')) startA(+L[1], +L[2], +L[3], T); }
+  else if (c0 === 'B'){ if (n === 3 && inR(L[1], '0', '7') && inR(L[2], '0', '7')) startB(+L[1], +L[2], T); }
+  else if (c0 === 'V'){ if (n === 2) info(L[1]); }
+  post({ type:'jrc-frame', text: L, ok: FW.phase === 'game' || /^(R|V[0-4])$/.test(L) });
+}
+function info(i){ const v = { '0': FW.serial, '1': FW.d, '2': FW.i, '3': FW.v, '4': FW.m }[i]; if (v == null) return; sendTx(String(v & 0xFFFF)); }
+function setLeds(n, c1, c2){ for (let l = 1; l <= 4; l++) FW.leds[l - 1] = l === n ? c1 : c2; }
+function startA(n, c1, c2, T){ FW.etat = 0; FW.i = 0; setLeds(n, c1, c2); FW.g = { k:'A', n, c1, c2, t0:T, sub:'wait' }; FW.phase = 'game'; }
+function startB(c1, c2, T){ FW.etat = 0; FW.g = { k:'B', c1, c2, t0:T, n:0, tir:0, sub:'draw' }; FW.phase = 'game'; }
+function endGame(){ const k = FW.g.k; FW.leds = [0,0,0,0]; FW.etat = 1; FW.g = null; FW.phase = 'idle'; post({ type:'jrc-end', game:k });
+  if (FW.fix) sendTx('E'); }
+function abortGame(){ FW.g = null; FW.phase = 'idle'; post({ type:'jrc-abort' }); }
+const tirer = prev => { let n; do n = 1 + Math.floor(Math.random()*4); while (n === prev); return n; };
+function stepA(g, T){
+  for (let guard = 0; guard < 12; guard++){
+    const t = T - g.t0;
+    if (g.sub === 'wait'){
+      if (resetDemande()){ abortGame(); return; }
+      if (t >= 2000){ FW.d = 2000; endGame(); return; }
+      if (pin[g.n]){ g.tm = Math.floor(t); buzz(880); g.sub = 'good'; g.rel = T; continue; }
+      let bad = 0; for (let b = 1; b <= 4; b++) if (b !== g.n && pin[b]){ bad = b; break; }
+      if (bad){ FW.i++; buzz(110); g.sub = 'bad'; g.b = bad; g.rel = T; continue; }
+      return;
+    }
+    if (g.sub === 'good'){ if (pin[g.n]){ g.rel = T; return; } if (T - g.rel < 20) return; buzz(0); FW.d = g.tm; endGame(); return; }
+    if (g.sub === 'bad'){ if (pin[g.b]) g.rel = T;
+      if (t >= 2000 || (!pin[g.b] && T - g.rel >= 20)){ buzz(0); g.sub = 'wait'; continue; } return; }
+  }
+}
+function stepB(g, T){
+  for (let guard = 0; guard < 40; guard++){
+    const ch = T - g.t0;
+    if (g.sub === 'draw'){
+      if (g.tir < 20 && ch < 15000){ g.n = tirer(g.n); setLeds(g.n, g.c1, g.c2); g.deb = Math.floor(ch); g.sub = 'wait'; continue; }
+      FW.leds = [0,0,0,0]; endGame(); return;
+    }
+    if (g.sub === 'wait'){
+      if (ch >= 15000){ FW.leds = [0,0,0,0]; g.tir++; g.sub = 'draw'; continue; }
+      if (resetDemande()){ abortGame(); return; }
+      if (pin[g.n]){ const t = Math.floor(ch) - g.deb; FW.v++; FW.s += t; FW.d = t; FW.m = Math.floor(FW.s / FW.v); buzz(880); g.sub = 'good'; g.rel = T; continue; }
+      let bad = 0; for (let b = 1; b <= 4; b++) if (b !== g.n && pin[b]){ bad = b; break; }
+      if (bad){ FW.i++; buzz(110); g.sub = 'bad'; g.b = bad; g.rel = T; continue; }
+      return;
+    }
+    if (g.sub === 'good'){ if (pin[g.n] && ch < 15000){ g.rel = T; return; }
+      if (T - g.rel >= 20 || ch >= 15000){ buzz(0); FW.leds = [0,0,0,0]; g.tir++; g.sub = 'draw'; continue; } return; }
+    if (g.sub === 'bad'){ if (pin[g.b]) g.rel = T;
+      if ((!pin[g.b] && T - g.rel >= 20) || ch >= 15000){ buzz(0); g.sub = 'wait'; continue; } return; }
+  }
+}
+// one pass of loop(): games first (they block loop() in the real program), then the frames waiting in the buffer
+function fwRun(T){
+  if (!FW.pwr) return;
+  if (FW.phase === 'boot'){
+    const t = T - FW.bootT0;
+    FW.g4 = FW.boot === 'opti' ? (t < 375 ? (Math.floor(t/62.5) % 2 === 0 ? 1 : 0) : 1) : 0;
+    if (T >= FW.bootEnd) setup(); else return;
+  }
+  if (FW.phase === 'reset') return;
+  for (let guard = 0; guard < 20; guard++){
+    if (FW.phase === 'game'){ const g = FW.g; (g.k === 'A' ? stepA : stepB)(g, T); if (FW.phase === 'game') return; continue; }
+    const L = recevoirTrame(); if (L == null) return; algorithme(L, T);
+  }
+}
+function serialIn(text){
+  const T = nowMs();
+  if (!FW.pwr){ post({ type:'jrc-lost', why:'off', text }); if (!EMBED) ui.flash('Pas de courant : branche le câble USB'); return; }
+  FW.lastRx = T;
+  if (FW.phase === 'boot' || FW.phase === 'reset'){ post({ type:'jrc-lost', why: FW.phase, text });
+    if (!EMBED) ui.flash('Trame perdue : la carte est en reset (bootloader). Attends 1,5 s.', 2600); kick(); return; }
+  for (const ch of text) if (FW.rx.length < 63) FW.rx += ch;
+  if (!EMBED) ui.flash('PC → carte : ' + text.replace(/\r?\n|\r/g, '').trim(), 1600);
+  fwRun(T); kick();
+}
+function setBtn(n, down){ const T = nowMs(); if (pin[n] === (down ? 1 : 0)) return;
+  if (!down) fwRun(T);             // the program saw it pressed until now
+  pin[n] = down ? 1 : 0; fwRun(T); if (down && FW.pwr && FW.phase === 'idle') post({ type:'jrc-press-idle', n }); kick(); }
+function pressS1(down){ if (down){ ui.st.s1 = 1; resetLow(); } else { ui.st.s1 = 0; resetHigh(); } kick(); }
+function dtrPulse(){ if (!FW.pwr) return; resetLow(); setTimeout(resetHigh, 3); }
+const chrono = () => FW.g ? nowMs() - FW.g.t0 : 0;
+const ledCode = n => n === 4 ? (FW.leds[3] | (FW.g4 ? 2 : 0)) : FW.leds[n - 1];
+
+/* ---------- sound (stand-alone page only; the explorer page plays its own) ---------- */
+let AC = null, OSC = null, GN = null;
+function snd(fq){ if (EMBED || !AC) return; try {
+  if (fq){ if (!OSC){ OSC = AC.createOscillator(); OSC.type = 'square'; OSC.connect(GN); OSC.start(); } OSC.frequency.setValueAtTime(fq, AC.currentTime); GN.gain.setTargetAtTime(.035, AC.currentTime, .005); }
+  else if (OSC){ GN.gain.setTargetAtTime(0, AC.currentTime, .005); } } catch (e) {} }
+addEventListener('pointerdown', () => { if (EMBED || AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); GN = AC.createGain(); GN.gain.value = 0; GN.connect(AC.destination); } catch (e) {} }, true);
+
+/* ---------- drawing helpers ---------- */
+const hlTop = (b, round) => { const [a, c] = b, z = c[2] + .08;
+  const pts = round ? on(PZ(z), ellUV((a[0] + c[0])/2, (a[1] + c[1])/2, (c[0] - a[0])/2 + .7, (c[1] - a[1])/2 + .7, 20))
+    : [[a[0] - .6, a[1] - .6, z], [c[0] + .6, a[1] - .6, z], [c[0] + .6, c[1] + .6, z], [a[0] - .6, c[1] + .6, z]];
+  return `<path d="${pd(pts)}" fill="${ACC}" fill-opacity=".42" stroke="${ACC}" ${mws(.6)} stroke-linejoin="round"/>`; };
+function segPath(sg, z){ let d = ''; const a = sg[3];
+  for (let i = 0; i < a.length; i += 4){ const p = P(...G(a[i], a[i+1], z)), q = P(...G(a[i+2], a[i+3], z)); d += `M${f(p[0])} ${f(p[1])}L${f(q[0])} ${f(q[1])}`; }
+  return d; }
+function wireItem(pts, col, w, glow){
+  const d = pd(pts, false), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), zs = pts.map(p => p[2]);
+  const b = [[Math.min(...xs) - w/2, Math.min(...ys) - w/2, Math.min(...zs) - w/2], [Math.max(...xs) + w/2, Math.max(...ys) + w/2, Math.max(...zs) + w/2]];
+  const cap = 'stroke-linecap="round" stroke-linejoin="round" fill="none"';
+  let s = glow ? `<path d="${d}" stroke="${glow}" stroke-opacity=".55" ${mws(w*2.2)} ${cap}/>` : '';
+  s += `<path d="${d}" stroke="${INK}" ${mws(w + .7)} ${cap}/><path d="${d}" stroke="${col}" ${mws(w)} ${cap}/>`
+    + `<path d="${d}" stroke="#ffffff" stroke-opacity=".16" ${mws(w*.32)} ${cap} transform="translate(-.35 -.45)"/>`;
+  return { box: b, svg: s };
+}
+
+/* ---------- the PCB top: pads, tracks (relief under the white mask, or copper in see-through), silkscreen ---------- */
+function pcbTop(k){
+  const z = ZT + .015; let s = '';
+  if (k < 1){ let dA = '', dB = '';
+    for (const sg of JRC_SEGS) if (sg[1] === 'F'){ const d = segPath(sg, z); if (sg[2] > .3) dB += d; else dA += d; }
+    let vd = ''; for (const v of JRC_VIAS) vd += pd(ellB(v[0], v[1], .38, z, 8));
+    s += `<g opacity="${f(1 - k)}"><path d="${dA}" fill="none" stroke="#d9d4c3" ${mws(.42)} stroke-linecap="round"/><path d="${dA}" fill="none" stroke="#f3f1ea" ${mws(.2)} stroke-linecap="round"/>`
+      + `<path d="${dB}" fill="none" stroke="#d9d4c3" ${mws(.68)} stroke-linecap="round"/><path d="${dB}" fill="none" stroke="#f3f1ea" ${mws(.44)} stroke-linecap="round"/>`
+      + `<path d="${vd}" fill="#e2ddcd"/></g>`; }
+  if (k > 0){
+    s += `<g opacity="${f(k)}">${fill(pd(rectB(.3, .3, 79.7, 79.7, z)), '#ecdfb6')}`;
+    let dBk = ''; for (const sg of JRC_SEGS) if (sg[1] === 'B') dBk += segPath(sg, z);
+    s += `<path d="${dBk}" fill="none" stroke="#6f86a8" ${mws(.3)} stroke-dasharray=".9 .7" stroke-linecap="round" opacity=".75"/>`;
+    for (const sg of JRC_SEGS) if (sg[1] === 'F'){ const d = segPath(sg, z);
+      s += `<path d="${d}" fill="none" stroke="#7e4a20" ${mws(sg[2] + .16)} stroke-linecap="round"/><path d="${d}" fill="none" stroke="${CUC}" ${mws(sg[2])} stroke-linecap="round"/>`; }
+    let vr = '', vh = ''; for (const v of JRC_VIAS){ vr += pd(ellB(v[0], v[1], .34, z, 10)); vh += pd(ellB(v[0], v[1], .16, z, 8)); }
+    s += `<path d="${vr}" fill="${CUC}"/><path d="${vh}" fill="#3b2a1c"/></g>`;
+  }
+  // pads (tinned, never under the mask)
+  let pdS = '', pdH = '';
+  for (const p of JRC_PADS){ const [ref, , x, y, w, h, shp, drill] = p; if (ref[0] === 'H') continue;
+    if (shp === 'c') pdS += pd(ellB(x, y, w/2, z, 14)); else pdS += pd(rectB(x - w/2, y - h/2, x + w/2, y + h/2, z));
+    if (drill) pdH += pd(ellB(x, y, drill/2, z + .01, 12)); }
+  for (const [hx, hy] of HOLES) pdS += pd(ellB(hx, hy, 3.2, z, 24));
+  s += `<path d="${pdS}" fill="${PADC}" stroke="#9aa1a1" ${mws(.08)}/><path d="${pdH}" fill="${HOLE}"/>`;
+  // silkscreen: IUT logo, EQ_15, references
+  const zs = z + .01; let lg = '';
+  for (const poly of LOGO) lg += pd(poly.map(([x, y]) => G(x, y, zs)));
+  let sk = `<path d="${lg}" fill="${SILK}" fill-rule="evenodd"/>` + txB(7, 65, zs, 'EQ_15', 1.5, SILK, 700);
+  for (const [ref, x, y, a] of JRC_REFS) sk += txB(x, y, zs, ref, .9, SILK, 600, a === 90);
+  s += `<g opacity="${f(1 - .45*k)}">${sk}</g>`;
+  // light pools of the lit LEDs on the white mask
+  for (const [, n, cx, cy] of LEDS){ const code = n ? ledCode(n) : (FW.etat ? 2 : 0); if (!code) continue; const c = LEDCOL[code];
+    s += fill(pd(ellB(cx, cy, 7.5, zs, 28)), c, 'opacity=".10"') + fill(pd(ellB(cx, cy, 5, zs, 24)), c, 'opacity=".16"') + fill(pd(ellB(cx, cy, 3.2, zs, 20)), c, 'opacity=".24"'); }
+  return s;
+}
+
+/* ---------- parts on the board ---------- */
+function parts(st){
+  const its = [];
+  const put = (id, b, svg, round) => { ANCH[id] = [(b[0][0] + b[1][0])/2, (b[0][1] + b[1][1])/2, b[1][2]]; its.push({ box: b, svg: HL.has(id) ? svg + hlTop(b, round) : svg }); };
+  const flat = (bx0, by0, bx1, by1, col, z = ZT + .04) => shape(rectB(bx0, by0, bx1, by1, z), col, .25);
+
+  // ---- 4 game buttons SW1..SW4 (MCDTS2-4N : 12 x 12 x 3.4 body, metal plate, round plunger, square stem)
+  for (const [n, cx, cy] of SWS){
+    const pr = pin[n] ? .7 : 0, zb = ZT + 3.4, zp = zb + .3, zc = zp + 1.0 - pr, zs = zc + 2.6;
+    let pre = '', post2 = '';
+    for (const p of PADS['SW' + n]){ const px = p[2], py = p[3]; let b, nrm;
+      if (Math.abs(px - cx) > 6.01){ const s0 = px < cx ? px - .25 : cx + 6, s1 = px < cx ? cx - 6 : px + .25; b = lb(s0, py - .45, s1, py + .45, ZT, ZT + 1.3); nrm = px < cx ? [0,1,0] : [0,-1,0]; }
+      else { const s0 = py < cy ? py - .25 : cy + 6, s1 = py < cy ? cy - 6 : py + .25; b = lb(px - .45, s0, px + .45, s1, ZT, ZT + 1.3); nrm = py < cy ? [-1,0,0] : [1,0,0]; }
+      const sv = bx3(b, METAL, .3); if (facing(nrm)) post2 += sv; else pre += sv; }
+    let s = pre + bx3(lb(cx - 6, cy - 6, cx + 6, cy + 6, ZT, zb), BLK, .9) + post2;
+    s += bx3(lb(cx - 6, cy - 6, cx + 6, cy + 6, zb, zp), METAL, .6);
+    for (const [dx, dy] of [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]]) s += fill(pd(ellB(cx + dx, cy + dy, .55, zp + .01, 10)), '#9aa2a5');
+    s += shape(ellB(cx, cy, 3.55, zp + .01, 22), '#1a1817', .4);
+    const [wx, wy] = G(cx, cy, 0);
+    s += cyl(wx, wy, zp, zc, 3.1, BLK, toneI, .6, 22);
+    s += bx3(lb(cx - 1.9, cy - 1.9, cx + 1.9, cy + 1.9, zc, zs), STEM, .6);
+    s += line([G(cx - 1.2, cy - 1.2, zs + .01), G(cx + 1.2, cy + 1.2, zs + .01)], .25);
+    put('SW' + n, lb(cx - 6.3, cy - 6.3, cx + 6.3, cy + 6.3, ZT, zs), act('sw' + n, s));
+  }
+
+  // ---- RGB LEDs U1..U4 and status LED U6 (PLCC-4, black surface, diffused round lens)
+  for (const [id, n, cx, cy] of LEDS){
+    const ps = PADS[id], sx = Math.max(...ps.map(p => p[2])) - Math.min(...ps.map(p => p[2])), alongX = sx > 2;
+    const hx = alongX ? 1.6 : 1.4, hy = alongX ? 1.4 : 1.6, h = 1.9, zt = ZT + h + .02;
+    let s = '';
+    for (const p of ps){ const px = p[2], py = p[3];
+      s += alongX ? flat(px < cx ? cx - hx - .35 : cx + hx - .2, py - .4, px < cx ? cx - hx + .2 : cx + hx + .35, py + .4, LEADC)
+                  : flat(px - .4, py < cy ? cy - hy - .35 : cy + hy - .2, px + .4, py < cy ? cy - hy + .2 : cy + hy + .35, LEADC); }
+    const B = lb(cx - hx, cy - hy, cx + hx, cy + hy, ZT, ZT + h);
+    s += bx3(B, LEDB, .5);
+    const code = n ? ledCode(n) : (FW.etat ? 2 : 0), c = LEDCOL[code];
+    if (!code){ s += shape(ellB(cx, cy, 1.2, zt, 20), '#d9d6ce', .3);
+      for (const [dx, dy, dc] of [[-.38, -.25, '#c0675c'], [.38, -.25, '#5ea771'], [0, .38, '#5a76bd']]) s += fill(pd(rectB(cx + dx - .16, cy + dy - .16, cx + dx + .16, cy + dy + .16, zt + .01)), dc);
+      if (!n) s += fill(pd(ellB(cx, cy, .25, zt + .02, 8)), '#ffffff', 'opacity=".5"'); }
+    else { s += shape(ellB(cx, cy, 1.2, zt, 20), c, .3) + fill(pd(ellB(cx, cy, 3.2, zt + .05, 22)), c, 'opacity=".32"')
+      + fill(pd(ellB(cx, cy, 2.1, zt + .06, 20)), c, 'opacity=".5"') + fill(pd(ellB(cx, cy, .75, zt + .07, 14)), '#ffffff', 'opacity=".9"'); }
+    put(id, B, s, true);
+  }
+
+  // ---- IC1 ATmega328P-AU (TQFP-32, 7 x 7) and IC3 CY7C65213 (SSOP-28)
+  { const cx = 41.2, cy = 43.75; let s = '';
+    for (let i = 0; i < 8; i++){ const q = 40.95 + i*.8, r = 38.4 + i*.8;
+      s += flat(36.3, q - .18, 37.75, q + .18, LEADC) + flat(44.65, q - .18, 46.1, q + .18, LEADC)
+        + flat(r - .18, 38.85, r + .18, 40.3, LEADC) + flat(r - .18, 47.2, r + .18, 48.65, LEADC); }
+    const B = lb(37.7, 40.25, 44.7, 47.25, ZT, ZT + 1.1); s += bx3(B, CHIP, .55);
+    const zt = ZT + 1.12;
+    s += fill(pd(ellB(38.5, 41.05, .38, zt, 10)), '#57524c') + txB(cx, cy - .7, zt, 'ATMEGA328P', .82, '#e8e3d5', 700) + txB(cx, cy + .55, zt, 'AU  2414', .62, '#bdb6a6', 600)
+      + txB(cx, cy + 1.6, zt, 'MICROCHIP', .55, '#bdb6a6', 600);
+    put('IC1', B, s); }
+  { const cx = 40.725; let s = '';
+    for (let i = 0; i < 14; i++){ const q = 36.5 + i*.65; s += flat(q - .15, 30.4, q + .15, 31.95, LEADC) + flat(q - .15, 23.6, q + .15, 25.2, LEADC); }
+    const B = lb(35.6, 25.14, 45.85, 30.44, ZT, ZT + 1.75); s += bx3(B, CHIP, .55);
+    const zt = ZT + 1.77;
+    s += fill(pd(ellB(36.5, 29.55, .38, zt, 10)), '#57524c') + txB(cx, 27.2, zt, 'CY7C65213', .9, '#e8e3d5', 700) + txB(cx, 28.6, zt, '28PVXI  CYP', .6, '#bdb6a6', 600);
+    put('IC3', B, s); }
+
+  // ---- Y2 quartz ABM7 16 MHz (ceramic base, seam-sealed metal lid)
+  { let s = flat(23.75, 25, 25.65, 27.5, LEADC) + flat(28.05, 25, 29.95, 27.5, LEADC);
+    s += bx3(lb(23.85, 24.5, 29.85, 28, ZT, ZT + .45), CERB, .45) + bx3(lb(24.2, 24.8, 29.5, 27.7, ZT + .45, ZT + 1.2), METAL, .45);
+    s += txB(26.85, 25.85, ZT + 1.22, '16.000', .78, '#6c7173', 700) + txB(26.85, 26.95, ZT + 1.22, 'ABM7 D2Y', .55, '#7d8284', 600);
+    put('Y2', lb(23.75, 24.5, 29.95, 28, ZT, ZT + 1.2), s); }
+
+  // ---- X1 piezo PKMCS0909E (9 x 9 x 1.9, black, sound hole)
+  { let s = flat(62.8, 18.6, 63.5, 21.9, LEADC) + flat(72.3, 18.6, 73, 21.9, LEADC);
+    const B = lb(63.4, 15.75, 72.4, 24.75, ZT, ZT + 1.9); s += bx3(B, BLK, .6);
+    const zt = ZT + 1.92; s += shape(ellB(67.9, 20.25, .85, zt, 14), '#0e0d0c', .3) + shape(ellB(67.9, 20.25, 1.7, zt, 18), '#3a3734', .2).replace('fill="#3a3734"', 'fill="none"');
+    s += txB(65, 17.3, zt, '+', 1.1, '#8d8781', 700);
+    put('X1', B, s); }
+
+  // ---- J3 USB-B (Lumberg 2411 02): metal shell, opening on the board edge (by = 0, faces -x)
+  { const B = lb(34, 0, 46, 16.6, ZT, ZT + 10.9); let pre = '', post2 = '';
+    for (const [bxs, nrm] of [[34, [0,1,0]], [46, [0,-1,0]]]){ const d = bxs < 40 ? -.28 : .28;
+      const sv = bx3(lb(Math.min(bxs, bxs + d), 9.6, Math.max(bxs, bxs + d), 11.3, ZT, ZT + 2.6), METAL, .35); if (facing(nrm)) post2 += sv; else pre += sv; }
+    let s = pre + bx3(B, METAL, .9) + post2;
+    const zt = ZT + 10.92;
+    for (const [dx, dy] of [[37, 7], [43, 7]]) s += shape(rectB(dx - .8, dy - 2.2, dx + .8, dy + 2.2, zt), '#aeb6b9', .3);
+    s += line([G(34.6, 13.5, zt), G(45.4, 13.5, zt)], .3);
+    if (facing([-1,0,0]) && st.plug < .999){ const yc = YB + 40, zc = ZT + 5.2, xf = XB - .03;
+      const op = [[yc - 4.2, zc - 3.9], [yc + 4.2, zc - 3.9], [yc + 4.2, zc + 2.8], [yc + 3.1, zc + 3.9], [yc - 3.1, zc + 3.9], [yc - 4.2, zc + 2.8]];
+      s += shape(on(PX(xf), op), '#161412', .7) + shape(on(PX(xf - .01), rectUV(yc - 2.8, zc - 1.5, yc + 2.8, zc + 1.4)), '#efe9dc', .45);
+      for (const du of [-1.3, 1.3]){ s += fill(pd(on(PX(xf - .02), rectUV(yc + du - .45, zc + 1.4, yc + du + .45, zc + 2.1))), GOLD.m)
+        + fill(pd(on(PX(xf - .02), rectUV(yc + du - .45, zc - 2.2, yc + du + .45, zc - 1.5))), GOLD.m); } }
+    put('J3', B, s); }
+
+  // ---- J1 1x4 right-angle header (TX, RX, RESET, GND): pins out past the board edge
+  { const pinsX = [55.44, 57.98, 60.52, 63.06], it2 = [], zp = ZT + 1.25;
+    let feet = ''; for (const px of pinsX) feet += flat(px - .32, 5.6, px + .32, 9.2, GOLD.l, ZT + .06);
+    it2.push({ box: lb(53.9, 1.7, 64.4, 4.2, ZT, ZT + 2.5), svg: bx3(lb(53.9, 1.7, 64.4, 4.2, ZT, ZT + 2.5), BLK, .6) });
+    let fr = '', bk = '';
+    for (const px of pinsX){ fr += rod(G(px, 1.7, zp), G(px, -2.6, zp), .32, GOLD, toneI, .3, .32, 6);
+      bk += rod(G(px, 4.2, zp), G(px, 5.4, zp), .32, GOLD, toneI, .3, .32, 6) + rod(G(px, 5.4, zp), G(px, 6, ZT + .2), .32, GOLD, toneI, .3, .32, 6); }
+    it2.push({ box: lb(53.9, -2.6, 64.4, 1.7, ZT + .9, ZT + 1.6), svg: fr });
+    it2.push({ box: lb(53.9, 4.2, 64.4, 6.2, ZT, ZT + 1.6), svg: bk });
+    put('J1', lb(53.9, -2.6, 64.4, 9.2, ZT, ZT + 2.5), feet + byDepth(it2)); }
+
+  // ---- S1 reset (MC32882, low profile 6 x 6, no cap)
+  { const pr = st.s1 ? .35 : 0; let s = '';
+    for (const p of PADS.S1){ const px = p[2], py = p[3]; s += px < 22.45 ? flat(17.7, py - .45, 19.5, py + .45, LEADC) : flat(25.4, py - .45, 27.2, py + .45, LEADC); }
+    s += bx3(lb(19.45, 3.5, 25.45, 9.5, ZT, ZT + 2.3), BLK, .6) + bx3(lb(19.45, 3.5, 25.45, 9.5, ZT + 2.3, ZT + 2.5), METAL, .4);
+    const [wx, wy] = G(22.45, 6.5, 0); s += cyl(wx, wy, ZT + 2.5, ZT + 3.3 - pr, 1.75, BLK, toneI, .5, 18);
+    put('S1', lb(19.3, 3.4, 25.6, 9.6, ZT, ZT + 3.3), act('s1', s), true); }
+
+  // ---- D1, D2 BAT54S (SOT-23)
+  for (const id of ['D1', 'D2']){ const ps = PADS[id], cx = (Math.max(...ps.map(p => p[2])) + Math.min(...ps.map(p => p[2])))/2, cy = ps[2][3];
+    let s = ''; for (const p of ps) s += flat(Math.min(p[2], cx) - (p[2] < cx ? .2 : 0), p[3] - .22, Math.max(p[2], cx) + (p[2] > cx ? .2 : 0), p[3] + .22, LEADC);
+    const B = lb(cx - .65, cy - 1.45, cx + .65, cy + 1.45, ZT + .05, ZT + 1.05); s += bx3(B, CHIP, .4) + txB(cx, cy, ZT + 1.07, 'L44', .5, '#bdb6a6', 600, true);
+    put(id, B, s); }
+
+  // ---- 1206 resistors (black, 3-digit code) and capacitors (tan MLCC)
+  for (const [id, bx, by, rot] of PASS){
+    const isR = id[0] === 'R', h = isR ? .55 : 1.0, L2 = 1.6, W2 = .8, e = .45, ax = Math.abs(rot) % 180 === 0;
+    const sb = (a0, a1) => ax ? lb(bx + a0, by - W2, bx + a1, by + W2, ZT, ZT + h) : lb(bx - W2, by + a0, bx + W2, by + a1, ZT, ZT + h);
+    let s = byDepth([[-L2, -L2 + e, METAL], [-L2 + e, L2 - e, isR ? RBODY : MLCC], [L2 - e, L2, METAL]].map(([a0, a1, m]) => ({ box: sb(a0, a1), svg: bx3(sb(a0, a1), m, .3) })));
+    if (isR) s += txB(bx, by, ZT + h + .02, VAL[id], .82, '#f2efe6', 700, !ax);
+    put(id, sb(-L2, L2), s);
+  }
+
+  // ---- nylon M3 screws in the 4 mounting holes
+  HOLES.forEach(([hx, hy], i) => { const [wx, wy] = G(hx, hy, 0);
+    let s = cyl(wx, wy, ZT, ZT + 1.9, 2.7, NYL, toneI, .7, 22);
+    s += line([G(hx - 1.6, hy, ZT + 1.92), G(hx + 1.6, hy, ZT + 1.92)], .45) + line([G(hx, hy - 1.6, ZT + 1.92), G(hx, hy + 1.6, ZT + 1.92)], .45);
+    put('H' + (i + 1), [[wx - 2.7, wy - 2.7, ZT], [wx + 2.7, wy + 2.7, ZT + 1.9]], s, true); });
+  return its;
+}
+
+/* ---------- USB cable: plug in the socket, or pulled out and lying on the mat ---------- */
+function plugItems(st){
+  const k = st.plug, out = ease(Math.min(1, (1 - k)/.55)), drop = ease(Math.max(0, (.45 - k)/.45));
+  const yc = YB + 40, zin = ZT + 5.2, zout = ZM + 5.8, zc = zin + (zout - zin)*drop, xn = XB + 9.5 - 14*out, items = [];
+  const hx0 = xn - 9.5, hx1 = Math.min(xn, XB - .05);
+  if (hx1 - hx0 > .2){
+    const pr = [[yc - 4.05, zc - 3.75], [yc + 4.05, zc - 3.75], [yc + 4.05, zc + 2.7], [yc + 3, zc + 3.75], [yc - 3, zc + 3.75], [yc - 4.05, zc + 2.7]];
+    let sv = extrude(pr, hx0, hx1, METAL, toneI);
+    if (xn < XB - .05 && facing([1,0,0])){ sv += shape(on(PX(xn), pr), toneI([1,0,0], METAL), .6) + shape(on(PX(xn + .01), rectUV(yc - 2.9, zc - 1.6, yc + 2.9, zc + 1.5)), '#1b1918', .4); }
+    sv += hullInk([...on(PX(hx0), pr), ...on(PX(hx1), pr)], .9);
+    items.push({ box: [[hx0, yc - 4.05, zc - 3.75], [hx1, yc + 4.05, zc + 3.75]], svg: sv });
+  }
+  const ox1 = xn - 9.5, ox0 = ox1 - 15, prO = rrUV(yc - 7.4, zc - 5.6, yc + 7.4, zc + 5.6, 2.6, 5);
+  let so = extrude(prO, ox0, ox1, PLUGM, toneI);
+  if (facing([1,0,0])) so += shape(on(PX(ox1), prO), toneI([1,0,0], PLUGM), .7);
+  if (facing([-1,0,0])) so += shape(on(PX(ox0), prO), toneI([-1,0,0], PLUGM), .7);
+  if (facing([0,0,1])){ so += line([[ox0 + 3, yc - 7.2, zc + 5.62], [ox0 + 3, yc + 7.2, zc + 5.62]], .35);
+    const tz = zc + 5.63; so += txZ(ox0 + 9.4, yc, tz, 'USB', 2.4, '#8f8a85', 800); }
+  so += hullInk([...on(PX(ox0), prO), ...on(PX(ox1), prO)], 1.4);
+  items.push({ box: [[ox0, yc - 7.4, zc - 5.6], [ox1, yc + 7.4, zc + 5.6]], svg: so });
+  const rx = ox0 - 6, sr = rod([ox0, yc, zc], [rx, yc, zc - .4*(1 - drop)], 3.3, PLUGM, toneI, .9, 2.3, 14);
+  items.push({ box: [[rx, yc - 3.3, zc - 3.6], [ox0, yc + 3.3, zc + 3.3]], svg: sr });
+  const xr = Math.max(3.4, rx - 7), zcab = ZM + 2.1;
+  const pts = [[rx, yc, zc - .4*(1 - drop)], [rx - 3, yc + .6, Math.max(zcab, zc - 3.5)], [Math.max(xr + 2, rx - 5.5), yc + 3.5, zcab],
+    [xr, yc + 9, zcab], [xr, MD - 3, zcab], [xr, MD + .6, ZM - .4], [xr, MD + 2.2, -7]];
+  items.push(wireItem(pts, '#4a4744', 3.6, null));
+  return items;
+}
+
+/* ---------- active nets (see-through): what the signals are doing right now ---------- */
+function liveNets(){
+  const T = nowMs(), L = [];
+  if (!FW.pwr) return L;
+  L.push(['/XTAL1', '#9b7be0', .7], ['/XTAL2', '#9b7be0', .7]);
+  if (T - FW.lastRx < 450) L.push(['/CY_USBDP', ACC, 1], ['/CY_USBDM', ACC, 1], ['/CY7TX_MCURX', ACC, 1]);
+  if (T - FW.lastTx < 450) L.push(['/CY_USBDP', '#ff8a3d', 1], ['/CY_USBDM', '#ff8a3d', 1], ['/CY7RX_MCUTX', '#ff8a3d', 1]);
+  for (let n = 1; n <= 4; n++){ if (pin[n]) L.push(['/BP' + n, ACC, 1]);
+    const c = ledCode(n); [[1, '#ff4a3d'], [2, '#33d65a'], [4, '#4a86ff']].forEach(([bit, col], j) => { if (c & bit) for (const nt of LEDNET[n][j]) L.push([nt, col, 1]); }); }
+  if (FW.etat) L.push(['/LED_VERT', '#33d65a', 1], ['Net-(R4-Pad1)', '#33d65a', 1]);
+  if (FW.buzz) L.push(['/Buzzer', ACC, 1], ['Net-(C7-Pad2)', ACC, 1]);
+  if (FW.phase === 'reset' || T - FW.rstT < 300) L.push(['/BP_RESET', '#ff8a3d', 1], ['/DTR_CONN', '#ff8a3d', 1]);
+  for (const nt of HLN) L.push([nt, ACC, 1]);
+  return L;
+}
+function netGlow(){
+  let s = ''; const z = ZT + .06;
+  for (const [nt, col, a] of liveNets()){ const sgs = NETSEG[nt]; if (!sgs) continue;
+    for (const sg of sgs){ const d = segPath(sg, z), back = sg[1] === 'B', w = Math.max(.35, sg[2]);
+      s += `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${(.4*a).toFixed(2)}" ${mws(w*3.2)} stroke-linecap="round"/>`
+        + `<path d="${d}" fill="none" stroke="${INK}" ${mws(w + .22)} stroke-linecap="round" opacity="${back ? .35 : .8}"/>`
+        + `<path class="bflow" d="${d}" fill="none" stroke="${col}" style="stroke-width:${w.toFixed(2)};stroke-dasharray:1.3 1.1;${nowPhase(.6)}" stroke-linecap="round"/>`; } }
+  return s;
+}
+
+/* ---------- dimensions (EXIG_DIMENSIONS, EXIG_FIXATIONS, EXIG_CONNECTEUR) ---------- */
+function dims(){
+  const zm = ZM + .05, z = ZT + .08, c = ACC; let s = '';
+  const ln = (a, b, w = .32, col = c) => `<path d="${pd([a, b], false)}" fill="none" stroke="${INK}" ${mws(w + .35)} stroke-linecap="round"/><path d="${pd([a, b], false)}" fill="none" stroke="${col}" ${mws(w)} stroke-linecap="round"/>`;
+  const dimX = (bx0, bx1, by, zz, txt, col = INK, size = 2.2) => ln(G(bx0, by, zz), G(bx1, by, zz)) + ln(G(bx0, by - 1.3, zz), G(bx0, by + 1.3, zz)) + ln(G(bx1, by - 1.3, zz), G(bx1, by + 1.3, zz)) + txB((bx0 + bx1)/2, by + 2.4, zz, txt, size, col, 800);
+  const dimY = (by0, by1, bx, zz, txt, col = INK, size = 2.2) => ln(G(bx, by0, zz), G(bx, by1, zz)) + ln(G(bx - 1.3, by0, zz), G(bx + 1.3, by0, zz)) + ln(G(bx - 1.3, by1, zz), G(bx + 1.3, by1, zz)) + txB(bx + 2.4, (by0 + by1)/2, zz, txt, size, col, 800, true);
+  s += dimX(0, 80, 84, zm, '80 mm (±0,5)', '#ffffff', 2.6) + ln(G(0, 80.5, zm), G(0, 85.5, zm), .2) + ln(G(80, 80.5, zm), G(80, 85.5, zm), .2);
+  s += dimY(0, 80, 84, zm, '80 mm (±0,5)', '#ffffff', 2.6) + ln(G(80.5, 0, zm), G(85.5, 0, zm), .2) + ln(G(80.5, 80, zm), G(85.5, 80, zm), .2);
+  s += dimX(72, 80, 76.5, z, '8') + dimY(72, 80, 76.5, z, '8');
+  s += dimX(0, 8, 3.6, z, '8') + dimY(0, 8, 3.6, z, '8');
+  s += dimX(0, 40, 19.5, z, 'axe USB : 40 mm (±0,5)') + ln(G(40, 15.5, z), G(40, 21.5, z), .2);
+  s += txB(72, 13.2, z, 'Ø3,2 x 4', 2, INK, 800);
+  return s;
+}
+
+/* ---------- callouts (from the forage figure: right column starts under the stats and switches) ---------- */
+function bCallouts(items, B){
+  if (!items.length) return '';
+  const pts = []; for (const x of [B[0], B[1]]) for (const y of [B[2], B[3]]) for (const z of [B[4], B[5]]) pts.push(P(x, y, z));
+  const xmin = Math.min(...pts.map(p => p[0])), xmax = Math.max(...pts.map(p => p[0])), cx = (xmin + xmax)/2;
+  const k = INK_K, u = window.LBL_U ? LBL_U() : 0, fs = u ? 10*u : 8.6*k, hgt = u ? 17*u : fs*1.8, gap = hgt + (u ? 3*u : 3*k);
+  const Lc = [], Rc = [];
+  const svgEl = document.getElementById('fig'), vb = svgEl.viewBox.baseVal, btn = document.getElementById('btns'), vs = document.querySelector('.vset');
+  const wMax = u ? hgt*1.3 + 12*k : Math.max(...items.map(it => it.text.length))*fs*.62 + fs*1.5 + 12*k;
+  const roomL = xmin - vb.x >= wMax, roomR = vb.x + vb.width - xmax >= wMax;
+  for (const it of items){ const [X, Y] = P(...it.at); ((X < cx && roomL) || !roomR ? Lc : Rc).push({ ...it, X, Y }); }
+  const top = { [-1]: fs, [1]: fs }, ctm = svgEl.getScreenCTM();
+  if (ctm && !u){ const inv = ctm.inverse();
+    if (btn){ const r = btn.getBoundingClientRect(), q = new DOMPoint(r.right, r.bottom + 30).matrixTransform(inv); if (q.y > 0) top[-1] = q.y + hgt; }
+    const sb = document.getElementById('stats'), rb = Math.max(vs ? vs.getBoundingClientRect().bottom : 0, sb ? sb.getBoundingClientRect().bottom : 0);
+    if (rb){ const q = new DOMPoint(0, rb + 12).matrixTransform(inv); if (q.y > 0) top[1] = q.y + hgt/2; } }
+  let s = '';
+  for (const [col, side] of [[Lc, -1], [Rc, 1]]){
+    col.sort((a, b) => a.Y - b.Y);
+    let y = -1e9; for (const c of col){ c.py = Math.max(c.Y, y + gap, top[side]); y = c.py; }
+    for (const c of col){
+      c.n = ((window.__ln || (window.__ln = {}))[c.text] || (__ln[c.text] = Object.keys(__ln).length + 1)); const w = u ? hgt*(c.n > 9 ? 1.3 : 1) : c.text.length*fs*.62 + fs*1.5;
+      let px = side < 0 ? xmin - 10*k - w/2 : xmax + 10*k + w/2; px = Math.max(vb.x + w/2 + 2*k, Math.min(vb.x + vb.width - w/2 - 2*k, px));
+      const ex = px - side*w/2;
+      s += `<g class="tag${c.on ? ' on' : ''}" data-n="${c.n}" data-t="${c.text}"><path d="M${f(c.X)} ${f(c.Y)}L${f(ex + side*-4*k)} ${f(c.py)}L${f(ex)} ${f(c.py)}" fill="none" stroke="${INK}" stroke-width="1"/>`
+        + `<circle cx="${f(c.X)}" cy="${f(c.Y)}" r="${f(1.4*k)}" fill="${INK}"/>`
+        + `<rect x="${f(px - w/2)}" y="${f(c.py - hgt/2)}" width="${f(w)}" height="${f(hgt)}" rx="${f(hgt/2)}" fill="${c.on ? 'var(--accent,#f4b829)' : '#fff4d6'}" stroke="${INK}" stroke-width="1.2"/>`
+        + `<text x="${f(px)}" y="${f(c.py + fs*.36)}" font-size="${f(fs)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="800" letter-spacing=".04em" fill="${INK}">${u ? c.n : c.text}</text></g>`;
+    }
+  }
+  return s;
+}
+
+/* ---------- scene ---------- */
+function scene(st, m){
+  ACC = m.l; ANCH = {}; const k = ease(st.xr || 0), T = nowMs();
+  let s = board(0, 0, MW, MD, ZM, 5, MAT);
+  const mt = boardTop(0, 0, MW, MD, ZM, 5);
+  s += castShadow([...corners(XB, YB, ZB, XB + 80, YB + 80, ZT), ...bcorn(lb(34, 0, 46, 16.6, ZT, ZT + 10.9))], ZM, mt);
+  const ext = plugItems(st);
+  { const ob = ext.find(it => it.box && it.box[1][0] - it.box[0][0] > 14); if (ob) s += castShadow(bcorn(ob.box), ZM, mt); }
+  const H = { box: [[XB, YB, ZM], [XB + 80, YB + 80, ZT + 11]] };
+  s += byDepth(ext.filter(it => sepOrder(it, H) <= 0));
+  s += byDepth(HOLES.map(([hx, hy]) => { const [x, y] = G(hx, hy, 0); return { box: [[x - 2.8, y - 2.8, ZM], [x + 2.8, y + 2.8, ZB]], svg: cyl(x, y, ZM, ZB, 2.8, NYL, toneI, .8, 6) }; }));
+  s += box(XB, YB, ZB, XB + 80, YB + 80, ZT, PCBM, toneI, 1.1);
+  ANCH.PCB = G(78, 40, ZT);
+  s += pcbTop(k);
+  const its = parts(st), ps = byDepth(its);
+  s += k > 0 ? `<g opacity="${f(1 - .5*k)}">${ps}</g><g opacity="${f(k)}">${netGlow()}</g>` : ps;
+  if (FW.buzz){ const per = FW.buzz > 400 ? .45 : 1.1;
+    for (let i = 0; i < 3; i++){ const ph = ((T/1000/per) + i/3) % 1, r = 2 + 6*ph;
+      s += `<path d="${pd(ellB(67.9, 20.25, r, ZT + 2.2 + ph*3, 28))}" fill="none" stroke="${ACC}" ${mws(.5)} opacity="${(.9*(1 - ph)).toFixed(2)}"/>`; } }
+  s += byDepth(ext.filter(it => sepOrder(it, H) > 0));
+  if (st.dims) s += dims();
+  const B = [XB - 3, XB + 80, YB, YB + 80, ZT, ZT + 11];
+  const T2 = nowMs(), rxOn = T2 - FW.lastRx < 450 || T2 - FW.lastTx < 450;
+  if (HL.size){ s += bCallouts([...HL].filter(id => ANCH[id] && LBL[id]).map(id => ({ at: ANCH[id], text: LBL[id], on: true })), B); }
+  else if (k > .6){
+    s += bCallouts(KEYS.filter(id => ANCH[id]).map(id => ({ at: ANCH[id], text: LBL[id],
+      on: (id === 'IC3' && rxOn) || (id === 'X1' && !!FW.buzz) || (id === 'U6' && !!FW.etat) || (id === 'S1' && !!st.s1) || (id === 'SW1' && !!pin[1]) || (id === 'U1' && !!ledCode(1)) })), B);
+  } else {
+    const L = [['SW1', 'BP1', !!pin[1]], ['SW2', 'BP2', !!pin[2]], ['SW3', 'BP3', !!pin[3]], ['SW4', 'BP4', !!pin[4]], ['U6', 'LED ETAT', !!FW.etat],
+      ['J3', 'USB', rxOn], ['S1', 'RESET', !!st.s1], ['X1', 'BUZZER', !!FW.buzz]];
+    s += bCallouts(L.filter(([id]) => ANCH[id]).map(([id, t, on]) => ({ at: ANCH[id], text: t, on })), B);
+  }
+  return s;
+}
+
+/* ---------- behaviour ---------- */
+let ui, looping = false, lastSig = '';
+const PHASE_TXT = () => !FW.pwr ? 'ÉTEINTE' : FW.phase === 'reset' ? 'RESET' : FW.phase === 'boot' ? (FW.boot === 'opti' ? 'BOOTLOADER' : 'DÉMARRAGE')
+  : FW.phase === 'game' ? 'JEU ' + FW.g.k : 'PRÊTE';
+function stateMsg(){ return { type:'jrc-state', pwr: FW.pwr, phase: FW.phase, boot: FW.boot, game: FW.g ? FW.g.k : '', sub: FW.g ? FW.g.sub : '',
+  tir: FW.g && FW.g.k === 'B' ? FW.g.tir : 0, target: FW.g ? FW.g.n : 0, leds: [1, 2, 3, 4].map(ledCode), etat: FW.etat, buzz: FW.buzz,
+  chrono: Math.floor(chrono()), vars: { dernier_temps: FW.d, temps_moyen: FW.m, nb_appui_valide: FW.v, nb_appui_incorrect: FW.i, somme: FW.s, serie: FW.serial },
+  rx: FW.rx.replace(/\r/g, '⏎').replace(/\n/g, ''), btn: pin.slice(1), plug: ui ? ui.st.plug : 1, fix: FW.fix }; }
+function pushState(force){ const m = stateMsg(), sig = JSON.stringify(m); if (force || sig !== lastSig){ lastSig = sig; post(m); } }
+function kick(){ if (!ui || looping) return; looping = true;
+  ui.animate(dt => { const st = ui.st, T = nowMs();
+    if (st.plug !== st.plugT){ st.plug = st.plugT > st.plug ? Math.min(1, st.plug + dt/.9) : Math.max(0, st.plug - dt/.9);
+      if (st.plugT === 1 && st.plug === 1 && !FW.pwr) powerOn(); }
+    fwRun(T); pushState();
+    const busy = st.plug !== st.plugT || FW.phase === 'boot' || FW.phase === 'reset' || FW.phase === 'game' || FW.buzz || T - FW.lastRx < 500 || T - FW.lastTx < 500 || st.s1 || pin.some(Boolean);
+    if (!busy){ looping = false; pushState(true); }
+    return busy; }); }
+function xrOn(st){
+  if (!st.xrT){ st.xrT = 1; const b = document.getElementById('xrb'); if (b) b.setAttribute('aria-pressed', 'true');
+    ui.animate(dt => { st.xr = Math.min(1, st.xr + dt/.7); return st.xr < 1; }); }
+  document.documentElement.classList.remove('nolabels'); const l = document.getElementById('lblb'); if (l) l.setAttribute('aria-pressed', 'true');
+}
+function xrOff(st){ if (st.xrT){ st.xrT = 0; const b = document.getElementById('xrb'); if (b) b.setAttribute('aria-pressed', 'false');
+  ui.animate(dt => { st.xr = Math.max(0, st.xr - dt/.7); return st.xr > 0; }); } }
+function usb(st, on){ if (on == null) on = st.plugT ? 0 : 1; if (on === st.plugT) return; st.plugT = on;
+  if (!on){ powerOff(); if (!EMBED) ui.flash('Câble débranché : plus de 5 V, tout s’éteint (la RAM est perdue).', 2600); }
+  else if (!EMBED) ui.flash('Câble branché : 5 V USB. Le programme démarre et allume la LED d’état.', 2600);
+  post({ type:'jrc-usb', on }); kick(); }
+function frame(st, txt){ if (!st.plugT) return ui.flash('Branche d’abord le câble USB'); serialIn(txt + '\r\n'); }
+
+const bCss = document.createElement('style');
+bCss.textContent = '@keyframes bflow{to{stroke-dashoffset:-2.4}}.bflow{animation:bflow .6s linear infinite}#fig [data-act]{cursor:pointer}';
+document.head.appendChild(bCss);
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.documentElement.classList.add('embed');
+const FRAMES = ['R', 'A120', 'A341', 'A472', 'B20', 'B41', 'V0', 'V1', 'V2', 'V3', 'V4'];
+ui = mountFigure({
+  fig:'15', title:'Module Joueur JRC — carte EQ15', credit: !EMBED, size:[MW, MD, 24], center:[MW/2 + 4, MD/2], palette:'mustard', turn:'full',
+  state:{ xr:0, xrT:0, plug:1, plugT:1, s1:0, dims:0 },
+  scene,
+  buttons:[
+    { label:'Câble USB', onClick: st => usb(st) },
+    { label:'Trame du PC', choices: st => FRAMES.map(t => ({ label: t, onClick: st => frame(st, t) })) },
+    { label:'Reset S1', onClick: st => { if (!FW.pwr) return ui.flash('La carte n’est pas alimentée'); pressS1(true); setTimeout(() => pressS1(false), 160);
+      if (!EMBED) ui.flash('S1 met RESET à 0 V : le bootloader attend ~1 s (LED4 verte allumée), puis le programme repart.', 3200); } },
+    { label:'Cotes', onClick: st => { st.dims = st.dims ? 0 : 1; } },
+  ],
+  stats: st => [{ label:'Carte', value: PHASE_TXT(), small: true },
+    FW.phase === 'game' ? { label:'Chrono', value: Math.floor(chrono()) + ' ms' } : { label:'dernier_temps', value: FW.d + ' ms' },
+    { label:'Buzzer', value: FW.buzz ? FW.buzz + ' Hz' : 'muet', small: true }],
+  acts: {
+    sw1: () => ptrDown(1), sw2: () => ptrDown(2), sw3: () => ptrDown(3), sw4: () => ptrDown(4),
+    s1: () => { if (!FW.pwr) return ui.flash('La carte n’est pas alimentée'); ptrS1 = true; pressS1(true); },
+  },
+  params: (st, q) => {
+    if (q.get('plug') === '0'){ st.plug = st.plugT = 0; FW.pwr = 0; FW.phase = 'off'; FW.etat = 0; }
+    if (q.get('xr') === '1'){ st.xr = 1; st.xrT = 1; }
+    if (q.get('dims') === '1') st.dims = 1;
+    if (q.get('fix') === '1') FW.fix = true;
+    if (q.has('hl')) q.get('hl').split(',').forEach(id => HL.add(id));
+    if (q.has('nets')) q.get('nets').split(',').forEach(n => HLN.add(n));
+    if (q.has('leds')) q.get('leds').split('').slice(0, 4).forEach((c, i) => FW.leds[i] = +c || 0);
+    if (q.has('buzz')) FW.buzz = +q.get('buzz');
+    if (q.has('btn')) pin[+q.get('btn')] = 1;
+    if (q.has('boot')){ FW.phase = 'boot'; FW.boot = 'opti'; FW.bootT0 = nowMs() - 400; FW.bootEnd = FW.bootT0 + 1e9; FW.etat = 0; }
+  },
+});
+let ptrBtn = 0, ptrS1 = false;
+function ptrDown(n){ if (ptrBtn && ptrBtn !== n) setBtn(ptrBtn, false); ptrBtn = n; setBtn(n, true);
+  if (!FW.pwr && !EMBED) ui.flash('Bouton appuyé, mais la carte n’est pas alimentée'); }
+addEventListener('pointerup', () => { if (ptrBtn){ setBtn(ptrBtn, false); ptrBtn = 0; } if (ptrS1){ ptrS1 = false; pressS1(false); } });
+addEventListener('pointercancel', () => { if (ptrBtn){ setBtn(ptrBtn, false); ptrBtn = 0; } if (ptrS1){ ptrS1 = false; pressS1(false); } });
+addEventListener('keydown', e => { if (/input|textarea/i.test(e.target.tagName) || e.repeat) return; const n = +e.key; if (n >= 1 && n <= 4){ e.preventDefault(); setBtn(n, true); } });
+addEventListener('keyup', e => { const n = +e.key; if (n >= 1 && n <= 4) setBtn(n, false); });
+xrMount(() => ui, () => '');
+{ const q = new URLSearchParams(location.search); if (q.has('game')) setTimeout(() => serialIn(q.get('game') + '\r\n'), 30); }
+// explorer API (the page around the figure talks to it with postMessage)
+addEventListener('message', e => { const d = e.data || {}; if (typeof d.type !== 'string' || d.type.slice(0, 4) !== 'jrc-') return; const st = ui.st;
+  switch (d.type){
+    case 'jrc-rx': if (!st.plugT){ post({ type:'jrc-lost', why:'off', text: d.text }); break; } serialIn(String(d.text || '')); break;
+    case 'jrc-btn': setBtn(+d.n, !!d.down); break;
+    case 'jrc-usb': usb(st, d.on ? 1 : 0); break;
+    case 'jrc-reset': pressS1(true); setTimeout(() => pressS1(false), d.ms || 160); break;
+    case 'jrc-dtr': dtrPulse(); break;
+    case 'jrc-s1': if (FW.pwr || !d.down) pressS1(!!d.down); break;
+    case 'jrc-mode': FW.fix = !!d.fix; break;
+    case 'jrc-dims': st.dims = d.on ? 1 : 0; break;
+    case 'jrc-xr': if (d.on) xrOn(st); else xrOff(st); break;
+    case 'jrc-hl': HL = new Set(d.parts || []); HLN = new Set(d.nets || []); if (d.xr === 1 || (d.nets && d.nets.length)) xrOn(st); else if (d.xr === 0) xrOff(st); break;
+    case 'jrc-cam': ui.camTo(+d.yaw, +d.pitch); break;
+    case 'jrc-get': pushState(true); break;
+  }
+  ui.render(); kick(); });
+if (EMBED){ const c = document.createElement('style');
+  c.textContent = 'html.embed header,html.embed .controls,html.embed .made-with,html.embed .idea{display:none!important}html.embed body{padding-top:6px!important;padding-bottom:0!important}';
+  document.head.appendChild(c); }
+{ const svg = document.getElementById('fig'), vb = svg.viewBox.baseVal;
+  if (innerWidth > 560) svg.setAttribute('viewBox', `${f(vb.x)} ${f(vb.y)} ${f(vb.width)} ${f(vb.height*.84)}`); ui.render(); }
+post({ type:'jrc-ready' }); pushState(true); kick();
+</script><style>@media (max-width:560px),(pointer:coarse){#art{filter:none!important}.ctl:has(#wb){display:none!important}}</style><style>@media (max-width:560px){html body .kpad{width:100%;box-sizing:border-box;justify-content:space-between;gap:10px;margin:10px 0 0;padding:0;border:0;background:none;box-shadow:none}
+html body .kpad .dp{display:flex;gap:8px}html body .kpad .hub{display:none}
+html body .kpad .k{width:46px;height:42px;font-size:14px;border-radius:9px}
+html body .kpad .go{width:auto;height:42px;padding:0 26px;border-radius:999px;flex-direction:row;font-size:13px;box-shadow:0 3px 0 var(--ink),inset 0 -4px 0 rgba(0,0,0,.18)}
+html body .kpad .go small{display:none}html body .kpad .go.down{transform:translateY(2px);box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(0,0,0,.18)}}</style>
+<script>requestAnimationFrame(() => { const o = { "◀": 0, "▲": 1, "▼": 2, "▶": 3 }; for (const k of document.querySelectorAll(".kpad .k")) k.style.order = o[k.textContent] ?? 0; });</script><style>@media (max-width:560px){.vset{margin:8px 0 2px!important}}</style><script>requestAnimationFrame(() => { const v = document.querySelector(".vset"), s = document.getElementById("stats"), z = document.querySelector(".zwrap"); if (!v) return; if (z && z.parentNode === v.parentNode){ const kp = document.querySelector(".kpad"); if (kp && innerWidth <= 560){ z.after(kp); kp.after(v); } else z.after(v); } else if (s && s.parentNode) s.parentNode.insertBefore(v, s); });</script><script>(() => { const fit = () => { const fig = document.getElementById("fig"); if (!fig) return;
+  fig.style.maxHeight = ""; if (innerWidth <= 560) return;
+  const extra = document.documentElement.scrollHeight - fig.clientHeight, room = innerHeight - extra - 12;
+  if (room < fig.clientHeight) fig.style.maxHeight = Math.max(320, room) + "px"; };
+  addEventListener("load", () => requestAnimationFrame(fit)); addEventListener("resize", fit); setTimeout(fit, 400); })();</script><style>.zwrap{position:relative}.zwrap.on{overflow:hidden}@media (min-width:561px){.zwrap.on{overflow:visible}html.zoomed,html.zoomed body{overflow:hidden}}.zwrap #fig{transform-origin:0 0}
+.zchip{position:absolute;right:2px;bottom:6px;display:flex;align-items:center;gap:2px;font:600 11px ui-monospace,Menlo,monospace;
+ background:rgba(242,239,231,.88);border:1px solid rgba(35,30,22,.25);border-radius:999px;padding:2px;z-index:3;user-select:none}
+.zchip button{all:unset;cursor:pointer;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:999px;color:#231e16}
+.zchip button:hover{background:rgba(35,30,22,.08)}.zchip .zp{min-width:44px}</style>
+<script>(() => { const fig = document.getElementById("fig"); if (!fig) return;
+  const wrap = document.createElement("div"); wrap.className = "zwrap"; fig.parentNode.insertBefore(wrap, fig); wrap.appendChild(fig);
+  const chip = document.createElement("div"); chip.className = "zchip";
+  chip.innerHTML = '<button class="zm" aria-label="Zoom out">−</button><button class="zp" aria-label="Reset zoom">100%</button><button class="zi" aria-label="Zoom in">+</button>';
+  wrap.appendChild(chip);
+  let s = 1, tx = 0, ty = 0;
+  const box = () => ({ w: fig.clientWidth, h: fig.clientHeight });
+  const apply = () => { const { w, h } = box(); s = Math.min(5, Math.max(1, s));
+    if (s <= 1.001){ s = 1; tx = ty = 0; } else { tx = Math.min(0, Math.max(w - w*s, tx)); ty = Math.min(0, Math.max(h - h*s, ty)); }
+    fig.style.transform = s === 1 ? "" : `translate(${tx}px,${ty}px) scale(${s})`; wrap.classList.toggle("on", s > 1); document.documentElement.classList.toggle("zoomed", s > 1);   /* desktop: nothing is cut off, the page just does not scroll while zoomed */
+    chip.querySelector(".zp").textContent = Math.round(s*100) + "%"; grain(); };
+  // the paper grain is noise in drawing units: zoomed, it would blow up into blotches, so its frequency rises with the
+  // zoom and it stays the same fine grain on screen (the filter is rebuilt on resize, so this re-applies then too)
+  const grain = () => { const fl = document.getElementById("hand"); if (!fl) return;
+    const ts = [...fl.querySelectorAll("feTurbulence")]; if (!ts.length) return;
+    const g = ts.find(t => t.getAttribute("result") === "n1") || ts.reduce((a, b) => parseFloat(b.getAttribute("baseFrequency")) > parseFloat(a.getAttribute("baseFrequency")) ? b : a);
+    if (!g.dataset.f0) g.dataset.f0 = g.getAttribute("baseFrequency");
+    const v = (parseFloat(g.dataset.f0) * s).toFixed(4); if (g.getAttribute("baseFrequency") !== v) g.setAttribute("baseFrequency", v); };
+  const fd = document.getElementById("fdefs"); if (fd) new MutationObserver(() => grain()).observe(fd, { childList: true, subtree: true });
+  const zoomAt = (k, px, py) => { const s2 = Math.min(5, Math.max(1, s*k)); tx = px - (px - tx)*s2/s; ty = py - (py - ty)*s2/s; s = s2; apply(); };
+  const local = e => { const r = wrap.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  wrap.addEventListener("wheel", e => {
+    if (e.ctrlKey || e.metaKey){ e.preventDefault(); const [x, y] = local(e); zoomAt(Math.exp(-Math.max(-50, Math.min(50, e.deltaY))*.006), x, y);   /* a wheel notch ~1.35x, a pinch stays smooth */ }
+    else if (s > 1){ e.preventDefault(); tx -= e.deltaX; ty -= e.deltaY; apply(); } }, { passive: false });
+  const center = () => { const { w, h } = box(); return [w/2, h/2]; };
+  chip.querySelector(".zi").onclick = () => zoomAt(1.5, ...center());
+  chip.querySelector(".zm").onclick = () => zoomAt(1/1.5, ...center());
+  chip.querySelector(".zp").onclick = () => { s = 1; apply(); };
+  chip.addEventListener("pointerdown", e => e.stopPropagation());
+  // two fingers: pinch to zoom and move to pan; the figure's own one-finger turn waits while they are down
+  const pts = new Map(); let pinch = null;
+  const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x)/2, y: (a.y + b.y)/2 }; };
+  wrap.addEventListener("pointerdown", e => { if (e.pointerType !== "touch") return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2){ pinch = two(); e.stopPropagation(); } }, true);
+  wrap.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2){ e.stopPropagation(); e.preventDefault(); const n = two(), r = wrap.getBoundingClientRect();
+      tx += n.x - pinch.x; ty += n.y - pinch.y; zoomAt(n.d / pinch.d, n.x - r.left, n.y - r.top); pinch = n; } }, true);
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  wrap.addEventListener("pointerup", up, true); wrap.addEventListener("pointercancel", up, true);
+  addEventListener("resize", apply);
+})();</script><style>.toast{position:absolute!important;left:50%!important;right:auto!important;top:6%!important;bottom:auto!important;z-index:4!important;
+  transform:translate(-50%,8px)!important;opacity:0!important;pointer-events:none!important;display:flex!important;align-items:center;gap:8px;
+  width:max-content;max-width:min(86%,440px);white-space:normal!important;font:600 12.5px/1.35 ui-monospace,Menlo,monospace!important;
+  letter-spacing:.01em!important;text-transform:none!important;color:#231e16!important;background:#fff1bf!important;
+  border:1px solid rgba(35,30,22,.28)!important;border-radius:8px!important;box-shadow:0 8px 22px rgba(35,30,22,.16)!important;
+  padding:7px 13px 7px 9px!important;transition:opacity .18s ease,transform .18s ease!important}
+.toast::before{content:"!";flex:none;width:17px;height:17px;border-radius:50%;background:#231e16;color:#fff1bf;font:800 11px/17px ui-monospace,Menlo,monospace;text-align:center}
+.toast.show{opacity:1!important;transform:translate(-50%,0)!important}</style>
+<script>(() => { const cap = () => { const t = document.getElementById("toast"); if (!t) return; const s = t.textContent;
+  if (s && s[0] !== s[0].toUpperCase()) t.textContent = s[0].toUpperCase() + s.slice(1); };
+  let seen = null; const watch = () => { const t = document.getElementById("toast"); if (!t || t === seen) return; seen = t;
+    const zw = document.querySelector(".zwrap"); if (zw && t.parentNode !== zw) zw.appendChild(t);   // sits on the figure itself
+    new MutationObserver(cap).observe(t, { childList: true, characterData: true, subtree: true }); cap(); };
+  watch(); const st = document.querySelector(".stage"); if (st) new MutationObserver(watch).observe(st, { childList: true }); })();</script><script>(() => { const fix = () => { const art = document.getElementById('art'); if (!art) return;
+    for (const el of art.querySelectorAll('[fill="#41538f" i]')){ let top = null, a = el.parentElement;
+      while (a && a !== art){ const o = a.getAttribute('opacity'); if (o !== null && +o < 1) top = a; a = a.parentElement; }
+      if (top) top.parentNode.insertBefore(el, top); } };
+  const go = () => { const art = document.getElementById('art'); if (!art) return setTimeout(go, 50); fix(); new MutationObserver(fix).observe(art, { childList: true }); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go(); })();</script><style>.lgd{display:none}@media (max-width:560px){html:not(.nolabels) .lgd.has{display:grid}}
+.lgd{grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0 12px;font:700 10.5px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.03em;color:#231e16}
+.lgd button{all:unset;display:flex;align-items:center;gap:6px;cursor:pointer;padding:4px;border-radius:7px;-webkit-tap-highlight-color:transparent}
+.lgd b{flex:none;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:999px;border:1.2px solid #231e16;background:#fff4d6;text-align:center;font:800 10px/15px ui-monospace,Menlo,monospace}
+.lgd .on b{background:var(--accent,#f4b829)}.lgd .sel{background:rgba(35,30,22,.09)}.lgd .sel b{background:#231e16;color:#fff4d6}</style>
+<script>(() => { const fig = document.getElementById("fig"); if (!fig) return;
+  const lg = document.createElement("div"); lg.className = "lgd"; const at = document.querySelector(".zwrap") || fig; at.parentNode.insertBefore(lg, at.nextSibling);
+  const hs = document.createElement("style"); document.head.appendChild(hs);
+  let sig = "", sel = 0, q = 0, names = "", num = new Map();
+  // the figure's own numbers count every label it has ever drawn; here they are reset to 1, 2, 3... down the left
+  // column then the right, each time the set of labels changes (so they hold still while the figure turns)
+  const renum = () => { if (innerWidth > 560) return; const gs = [...fig.querySelectorAll(".tag[data-t]")];
+    const key = gs.map(g => g.dataset.t).sort().join("|");
+    if (key !== names){ names = key; num = new Map(); const vb = fig.viewBox.baseVal, cx = vb.x + vb.width/2;
+      const at = g => { const r = g.querySelector("rect"); return r ? [+r.getAttribute("x") + r.getAttribute("width")/2, +r.getAttribute("y")] : [0, 0]; };
+      gs.map(g => [g.dataset.t, ...at(g)]).sort((a, b) => ((a[1] > cx) - (b[1] > cx)) || a[2] - b[2]).forEach(([t]) => { if (!num.has(t)) num.set(t, num.size + 1); }); }
+    for (const g of gs){ const n = String(num.get(g.dataset.t)); if (g.dataset.n !== n){ g.dataset.n = n; const t = g.querySelector("text"); if (t) t.textContent = n; } } };
+  const mark = () => { hs.textContent = sel ? `#fig .tag[data-n="${sel}"] rect{fill:#231e16!important}#fig .tag[data-n="${sel}"] text{fill:#fff4d6}#fig .tag[data-n="${sel}"] path{stroke-width:2.4}` : "";
+    for (const x of lg.children) x.classList.toggle("sel", +x.dataset.n === sel); };
+  const upd = () => { q = 0; const m = new Map();
+    if (innerWidth <= 560) for (const g of fig.querySelectorAll(".tag[data-n]")){ const n = +g.dataset.n; if (!m.has(n)) m.set(n, [g.dataset.t, g.classList.contains("on")]); }
+    const a = [...m].sort((x, y) => x[0] - y[0]), s = JSON.stringify(a); if (s === sig) return; sig = s;
+    lg.classList.toggle("has", a.length > 0);
+    lg.innerHTML = a.map(([n, [t, on]]) => `<button data-n="${n}" class="${on ? "on" : ""}"><b>${n}</b><span>${t}</span></button>`).join(""); mark(); };
+  lg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sel = sel === +b.dataset.n ? 0 : +b.dataset.n; mark(); });
+  new MutationObserver(() => { renum(); if (!q) q = requestAnimationFrame(upd); }).observe(fig, { childList: true, subtree: true }); renum();
+  addEventListener("resize", () => { if (!q) q = requestAnimationFrame(upd); }); upd(); })();</script></body></html>

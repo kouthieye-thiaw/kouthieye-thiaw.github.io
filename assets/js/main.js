@@ -921,6 +921,14 @@
           <p class="case__film-cap" data-cr>${esc(p.film.label)}</p>
         </div>
       </section>` : ''}
+      ${p.live ? `
+      <section class="case__livesec" aria-label="${esc(p.live.title)}">
+        <div class="wrap case__gallery-head"><h3 class="mono">${esc(p.live.title)}</h3><a class="mono" href="${esc(p.live.src)}" target="_blank" rel="noopener">plein écran ↗</a></div>
+        <div class="wrap">
+          <figure class="case__live" data-cr><iframe src="${esc(p.live.src)}" title="${esc(p.live.title)}" loading="lazy"></iframe></figure>
+          <p class="case__film-cap" data-cr>${esc(p.live.note)}</p>
+        </div>
+      </section>` : ''}
       ${p.videos ? `
       <section class="case__reels" aria-label="Vidéos">
         <div class="wrap case__gallery-head"><h3 class="mono">en vidéo — ${p.videos.length} séquences</h3><span class="mono">lecture automatique, sans son</span></div>

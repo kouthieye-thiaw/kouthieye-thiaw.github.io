@@ -63,6 +63,48 @@ window.PROJECTS = [
     docs: []
   },
   {
+    id: 'jrc', featured: true, univers: ['electronique'], cat: 'elec', isNew: 'nouveau · SAÉ5',
+    title: 'Module Joueur JRC — carte USB de jeu de réaction',
+    short: 'Une carte 80 × 80 mm à 4 boutons, 4 LED RGB et un buzzer, pilotée par le PC en USB : du cahier des charges à la carte testée, chronomètre à la milliseconde.',
+    year: '2026', frame: 'SAÉ5 · BUT GEII 3 · équipe EQ15', duration: 'BUT 3 · automne 2026', role: 'En équipe : conception, programme et dossier de conception',
+    cover: 'jrc-1', alt: 'Vue 3D KiCad de la carte Module Joueur : 4 boutons, 4 LED RGB, buzzer et connecteur USB',
+    live: {
+      src: 'assets/jrc/carte.html',
+      title: 'la carte en 3D — interactive',
+      note: 'La carte modélisée en 3D, avec le programme simulé : envoyez une trame comme le PC (allumer une LED, lancer le jeu A ou B), appuyez sur les boutons et regardez la réponse. Glisser pour tourner la carte, « See-through » pour voir l’intérieur.'
+    },
+    images: [
+      { src: 'jrc-1', cap: 'Vue 3D KiCad : 80 × 80 mm, 4 trous Ø 3,2 mm, connecteur USB centré sur le bord' },
+      { src: 'jrc-2', cap: 'Schéma complet : convertisseur USB-série CY7C65213, ATmega328P, boutons, LED RGB à anode commune et buzzer' },
+      { src: 'jrc-3', cap: 'La carte fabriquée, vue de dessous' },
+      { src: 'jrc-4', cap: 'Contrôle des dimensions au pied à coulisse : 80 × 80 mm à ± 0,5 mm' }
+    ],
+    figures: [
+      { v: 1, u: 'ms', l: 'résolution du chronomètre de réaction (précision < 0,1 %)' },
+      { v: 45, u: 'mA', l: 'consommée sur l’USB, pour moins de 100 mA exigés' },
+      { v: 80, u: 'mm', l: 'de côté, à ± 0,5 mm, avec le connecteur USB centré' }
+    ],
+    context: 'Le JRC (Jeu de Rapidité Collaboratif) est un jeu de réaction pour 4 joueurs. Un PC affiche les règles et les scores ; chaque joueur a un Module Joueur relié en USB : une carte avec 4 boutons, 4 LED de couleur, un buzzer et une LED d’état. Le PC envoie des ordres (« allume la LED 3 en bleu », « lance le jeu A »), la carte les exécute, mesure le temps de réaction du joueur à la milliseconde et renvoie le résultat. Notre équipe devait concevoir, fabriquer et valider cette carte à partir du cahier des charges client.',
+    missions: [
+      'Lire le cahier des charges (version 1.4) et suivre chaque exigence jusqu’à sa preuve : alimentation 5 V USB, consommation < 100 mA, dimensions, temps de réaction, sons à 880 Hz et 110 Hz',
+      'Choisir les composants en tenant compte des délais : le FT230XS n’était livrable qu’en 2027, nous avons pris le convertisseur USB-série CY7C65213',
+      'Dimensionner les résistances des LED RGB (2,2 kΩ, 6,8 kΩ, 1,2 kΩ) et le circuit de reset (100 kΩ, 100 nF, τ = 10 ms)',
+      'Programmer l’ATmega328P : protocole série à trames (R, A, B, V, fin de jeu E), jeux A et B, chronomètre avec millis(), buzzer avec tone() sur le Timer2',
+      'Calculer les vraies valeurs : 117 647 bauds réels, 880,3 Hz et 110,04 Hz pour le buzzer ; programme à 16 % de la Flash et 12 % de la RAM',
+      'Écrire un testeur PC en Python et un programme Arduino qui fait varier la consommation, pour vérifier la carte au multimètre USB',
+      'Rédiger le dossier de conception (DDC) : conception préliminaire et détaillée, simulations, matrice de vérification'
+    ],
+    learned: [
+      { pb: 'Le composant prévu n’était plus livrable à temps', fix: 'Comparaison des convertisseurs USB-série disponibles et passage au CY7C65213, sans changer le reste du schéma.' },
+      { pb: 'Des boutons lus à l’envers', fix: 'Les boutons ont une résistance de rappel vers la masse : entrée en INPUT simple, appui = niveau haut (jamais INPUT_PULLUP).' },
+      { pb: 'Le PC ne savait pas quand un jeu était fini', fix: 'Ajout du message E en fin de jeu, demandé par la version 1.4 du cahier des charges.' },
+      { pb: 'Prouver la consommation devant le client', fix: 'Un programme de test qui allume tout, puis une mesure au multimètre USB : environ 45 mA.' }
+    ],
+    skills: ['Cahier des charges', 'Conception de carte', 'Programmation embarquée', 'Protocole série', 'Dossier de conception', 'Travail en équipe'],
+    tools: ['KiCad', 'ATmega328P · Arduino', 'CY7C65213', 'Python', 'Multimètre USB'],
+    docs: []
+  },
+  {
     id: 'exail', featured: true, univers: ['energie', 'electronique'], cat: 'elec',
     title: 'Stage — Exail Quantum Systems',
     short: 'Sept alimentations bas bruit « Bornus » produites et un synthétiseur de fréquence AOM à base de DDS intégré, testé et livré.',
