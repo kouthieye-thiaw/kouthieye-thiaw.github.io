@@ -75,13 +75,15 @@ window.PROJECTS = [
     },
     images: [
       { src: 'jrc-1', cap: 'Vue 3D KiCad : 80 × 80 mm, 4 trous Ø 3,2 mm, connecteur USB centré sur le bord' },
+      { src: 'jrc-5', cap: 'La carte EQ15 fabriquée et soudée : ATmega328P, convertisseur USB-série, 4 LED RGB, buzzer et 4 boutons' },
+      { src: 'jrc-6', cap: 'Mesure au multimètre USB, tout allumé : 5,15 V et 0,089 A, sous les 100 mA exigés' },
       { src: 'jrc-2', cap: 'Schéma complet : convertisseur USB-série CY7C65213, ATmega328P, boutons, LED RGB à anode commune et buzzer' },
       { src: 'jrc-3', cap: 'La carte fabriquée, vue de dessous' },
       { src: 'jrc-4', cap: 'Contrôle des dimensions au pied à coulisse : 80 × 80 mm à ± 0,5 mm' }
     ],
     figures: [
       { v: 1, u: 'ms', l: 'résolution du chronomètre de réaction (précision < 0,1 %)' },
-      { v: 45, u: 'mA', l: 'consommée sur l’USB, pour moins de 100 mA exigés' },
+      { v: 89, u: 'mA', l: 'mesurés sur l’USB à 5,15 V, pour moins de 100 mA exigés' },
       { v: 80, u: 'mm', l: 'de côté, à ± 0,5 mm, avec le connecteur USB centré' }
     ],
     context: 'Le JRC (Jeu de Rapidité Collaboratif) est un jeu de réaction pour 4 joueurs. Un PC affiche les règles et les scores ; chaque joueur a un Module Joueur relié en USB : une carte avec 4 boutons, 4 LED de couleur, un buzzer et une LED d’état. Le PC envoie des ordres (« allume la LED 3 en bleu », « lance le jeu A »), la carte les exécute, mesure le temps de réaction du joueur à la milliseconde et renvoie le résultat. Notre équipe devait concevoir, fabriquer et valider cette carte à partir du cahier des charges client.',
@@ -98,7 +100,7 @@ window.PROJECTS = [
       { pb: 'Le composant prévu n’était plus livrable à temps', fix: 'Comparaison des convertisseurs USB-série disponibles et passage au CY7C65213, sans changer le reste du schéma.' },
       { pb: 'Des boutons lus à l’envers', fix: 'Les boutons ont une résistance de rappel vers la masse : entrée en INPUT simple, appui = niveau haut (jamais INPUT_PULLUP).' },
       { pb: 'Le PC ne savait pas quand un jeu était fini', fix: 'Ajout du message E en fin de jeu, demandé par la version 1.4 du cahier des charges.' },
-      { pb: 'Prouver la consommation devant le client', fix: 'Un programme de test qui allume tout, puis une mesure au multimètre USB : environ 45 mA.' }
+      { pb: 'Prouver la consommation devant le client', fix: 'Un programme de test qui allume tout, puis une mesure au multimètre USB : 89 mA à 5,15 V, sous la limite de 100 mA.' }
     ],
     skills: ['Cahier des charges', 'Conception de carte', 'Programmation embarquée', 'Protocole série', 'Dossier de conception', 'Travail en équipe'],
     tools: ['KiCad', 'ATmega328P · Arduino', 'CY7C65213', 'Python', 'Multimètre USB'],
