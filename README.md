@@ -8,7 +8,7 @@
 
 | Fichier | Rôle |
 | --- | --- |
-| `index.html` | le portfolio : projets, trois univers (énergie, électronique, automatisme), compétences, certifications, parcours, engagement, passions, mannequinat, CV, contact |
+| `index.html` | le portfolio : projets, trois univers (énergie, électronique, automatisme), compétences, certifications, parcours, engagement, passions, CV, contact |
 | `cv.html` · `Kouthieye_Thiaw_CV.pdf` | le CV A4 et son export PDF |
 | `assets/js/data.js` | les projets : textes, images, vidéos, documents |
 | `assets/js/main.js` · `assets/js/pcb.js` | les animations (GSAP, ScrollTrigger, Lenis) |

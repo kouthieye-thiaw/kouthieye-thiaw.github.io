@@ -668,13 +668,3 @@ window.UNIVERS = [
     ]
   }
 ];
-
-/* Éditorial noir & blanc (assets/img/edito/edito-NN.webp) — séance du 23 mai 2026 */
-window.EDITO = [
-  { file: 'edito-01', alt: 'Portrait de face en noir et blanc, chemise rayée et foulard' },
-  { file: 'edito-02', alt: 'Profil en noir et blanc, veste de costume et chemise rayée' },
-  { file: 'edito-03', alt: 'Profil en noir et blanc, manteau et gilet pied-de-poule' },
-  { file: 'edito-04', alt: 'Silhouette en pied, blazer clair et short' },
-  { file: 'edito-05', alt: 'Trois-quarts en noir et blanc, regard baissé' },
-  { file: 'edito-06', alt: 'Gros plan en noir et blanc, regard vers l’objectif' }
-];

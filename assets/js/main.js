@@ -151,6 +151,7 @@
     window.scrollTo(0, 0);
     if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
     const done = () => {
+      try { sessionStorage.setItem('kt-intro', '1'); } catch (e) { /* navigation privée : l'intro rejouera */ }
       root.classList.remove('intro-on');
       ov && ov.remove();
       if (HAS_GSAP) ScrollTrigger.refresh();
@@ -301,7 +302,7 @@
     // lien actif + soulignement glissant
     const links = $$('.nav__links a');
     const ind = $('.nav__ind');
-    const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+    const map = new Map(links.flatMap(a => [a.getAttribute('href').slice(1), ...(a.dataset.also || '').split(' ').filter(Boolean)].map(id => [id, a])));
     const setActive = a => {
       links.forEach(l => l.classList.toggle('is-active', l === a));
       if (!a) { ind.style.opacity = 0; return; }
@@ -334,30 +335,24 @@
     io.observe($('#projets'));
   }
 
-  /* ---------- Curseur : un point qui s'agrandit sur les liens, une pastille sur les médias ---------- */
+  /* ---------- Pastille contextuelle : « ouvrir », « voir »… à côté du pointeur, sur les médias ---------- */
   function cursor() {
     if (!FINE || !HAS_GSAP) return;
-    root.classList.add('has-cursor', 'c-hidden');
-    const dot = $('.c-dot'), lab = $('.c-label'), labTxt = $('.c-label span');
-    let mx = innerWidth / 2, my = innerHeight / 2, dx = mx, dy = my, lx = mx, ly = my;
+    root.classList.add('has-label', 'c-hidden');
+    const lab = $('.c-label'), labTxt = $('.c-label span');
+    let mx = innerWidth / 2, my = innerHeight / 2, lx = mx, ly = my, on = false;
     addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; root.classList.remove('c-hidden'); }, { passive: true });
     document.addEventListener('mouseleave', () => root.classList.add('c-hidden'));
     gsap.ticker.add(() => {
-      dx += (mx - dx) * 0.42; dy += (my - dy) * 0.42;
-      lx += (mx - lx) * 0.14; ly += (my - ly) * 0.14;
-      dot.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0)`;
+      if (!on && Math.abs(mx - lx) < 0.5 && Math.abs(my - ly) < 0.5) return;
+      lx += (mx - lx) * 0.22; ly += (my - ly) * 0.22;
       lab.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
     });
     document.addEventListener('mouseover', e => {
       const t = e.target.closest('[data-cursor]');
-      if (t) {
-        labTxt.textContent = t.dataset.cursor;
-        root.classList.add('c-lab');
-        root.classList.remove('c-link');
-        return;
-      }
-      root.classList.remove('c-lab');
-      root.classList.toggle('c-link', !!e.target.closest('a, button, .acc__item, .chip'));
+      on = !!t;
+      if (t) labTxt.textContent = t.dataset.cursor;
+      root.classList.toggle('c-lab', on);
     });
   }
 
@@ -488,28 +483,6 @@
     gsap.from(fw, { yPercent: 105, ease: 'none', stagger: 0.06, scrollTrigger: { trigger: '.footer', start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
   }
 
-  /* ---------- Bandeaux défilants (vitesse liée au scroll) ---------- */
-  function marquees() {
-    if (CALM) return;
-    $$('.marquee').forEach((m, idx) => {
-      const track = $('.marquee__track', m);
-      track.innerHTML += track.innerHTML;
-      const sign = idx % 2 ? 1 : -1;
-      const base = idx % 2 ? 0.022 : 0.03;
-      let x = idx % 2 ? -50 : 0, dir = 1, visible = false;
-      new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(m);
-      gsap.ticker.add((time, dt) => {
-        if (!visible) return;
-        const v = lenis ? lenis.velocity : 0;
-        if (v > 0.3) dir = 1; else if (v < -0.3) dir = -1;
-        x += (base + Math.min(Math.abs(v) * 0.004, 0.12)) * sign * dir * (dt / 16.67);
-        if (x <= -50) x += 50;
-        if (x > 0) x -= 50;
-        track.style.transform = `translate3d(${x.toFixed(3)}%,0,0)`;
-      });
-    });
-  }
-
   /* ---------- Oscilloscope du hero ---------- */
   function scope() {
     const c = $('.scope__canvas');
@@ -560,10 +533,12 @@
     tick(draw);
   }
 
-  /* ---------- Interlude : une carte électronique qui s'assemble au scroll ---------- */
+  /* ---------- Interlude : une carte électronique qui s'assemble au scroll ----------
+     Dessinée d'abord en SVG (repli). Dès que possible, la version WebGL
+     (assets/js/board3d.js, three.js) prend le relais, pilotée par le même scroll. */
   function circuit() {
-    const svg = $('.circuit__svg');
-    if (!svg || !window.buildPCB) return;
+    const sec = $('.circuit'), svg = $('.circuit__svg');
+    if (!sec || !svg || !window.buildPCB) return;
     const pcb = window.buildPCB(svg);
     // sur mobile : plan rapproché sur le microcontrôleur
     const narrow = matchMedia('(max-width: 900px)');
@@ -572,15 +547,63 @@
     narrow.addEventListener('change', frame);
     const pct = $('.circuit__pct'), stepEl = $('.circuit__step');
     const glowPwr = $('.pcb-glow--pwr', svg);
-    const POWER = 5.45;
-    const STEPS = [[0, 'substrat'], [0.7, 'gravure du cuivre'], [2.3, 'vernis & sérigraphie'], [3.1, 'placement des CMS'], [POWER, 'mise sous tension']];
+    const POWER = 5.45, END = POWER + 0.9;
+    // étapes du SVG (secondes de sa timeline → progression) ; la 3D fournit les siennes
+    const STEPS = [[0, 'substrat'], [0.7, 'gravure du cuivre'], [2.3, 'vernis & sérigraphie'], [3.1, 'placement des CMS'], [POWER, 'mise sous tension']].map(([t, l]) => [t / END, l]);
+    let gl = null, prog = 0;
+
+    const hud = p => {
+      pct.textContent = String(Math.round(p * 100)).padStart(3, '0');
+      let label = '';
+      (gl ? gl.steps : STEPS).forEach(([at, l]) => { if (p >= at) label = l; });
+      if (stepEl.textContent !== label) stepEl.textContent = label;
+    };
+    const hint = $('.circuit__hint');
+    if (hint) hint.textContent = `${FINE ? 'Survolez' : 'Touchez'} un composant pour l’identifier. Le bouton SW1 redémarre la carte.`;
+
+    // WebGL accéléré uniquement : en rendu logiciel, la 3D ferait saccader le scroll
+    const gpuOK = () => {
+      try {
+        const g = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+        if (!g) return false;
+        const d = g.getExtension('WEBGL_debug_renderer_info');
+        const name = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
+        const lose = g.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        return !/swiftshader|llvmpipe|softpipe|software/i.test(name);
+      } catch (e) { return false; }
+    };
+    // vue 3D : chargée une fois, au repos après l'intro, ou plus tôt si la section approche
+    const canvas = $('.circuit__gl');
+    let started = false;
+    const go = () => {
+      if (started || !canvas || !pcb.data) return;
+      started = true;
+      if (!gpuOK()) { canvas.remove(); return; }
+      import(new URL('assets/js/board3d.js', document.baseURI).href)
+        .then(m => m.mount(canvas, pcb.data, {
+          calm: CALM,
+          tip: $('.circuit__tip'),
+          onPower: (on, rebooting) => { if (rebooting) stepEl.textContent = 'redémarrage'; else hud(prog); }
+        }))
+        .then(api => { gl = api; gl.setProgress(prog); hud(prog); sec.classList.add('is-3d'); })
+        .catch(err => { console.info('[KT-26] vue 3D indisponible, la carte reste en SVG :', err && err.message); canvas.remove(); });
+    };
+    if (canvas) {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '120% 0px' });
+      io.observe(sec);
+      const idle = window.requestIdleCallback || (f => setTimeout(f, 300));
+      const whenFree = () => (root.classList.contains('intro-on') ? setTimeout(whenFree, 500) : idle(go, { timeout: 3000 }));
+      if (document.readyState === 'complete') setTimeout(whenFree, 600);
+      else addEventListener('load', () => setTimeout(whenFree, 600), { once: true });
+    }
 
     if (!ANIM) {
+      prog = 1;
       svg.classList.add('is-on');
       pcb.leds[0].setAttribute('opacity', 1);
       glowPwr.style.opacity = 0.85;
-      pct.textContent = '100';
-      stepEl.textContent = STEPS[STEPS.length - 1][1];
+      hud(1);
       return;
     }
 
@@ -593,7 +616,7 @@
     gsap.set([pcb.pads, pcb.vias, pcb.silk], { opacity: 0 });
     gsap.set(pcb.parts, { opacity: 0, y: -60, scale: 1.15, transformOrigin: '50% 50%' });
 
-    const tl = gsap.timeline({ defaults: { ease: 'none' } });
+    const tl = gsap.timeline({ paused: true, defaults: { ease: 'none' } });
     tl.fromTo(svg, { rotationX: 42, scale: 0.84, y: 60, opacity: 0, transformPerspective: 1600, transformOrigin: '50% 60%' },
       { rotationX: 0, scale: 1, y: 0, opacity: 1, duration: 1, ease: 'power2.out' }, 0)
       .to(pcb.pads, { opacity: 1, duration: 0.3 }, 0.6)
@@ -605,17 +628,21 @@
       .to(pcb.leds[0], { opacity: 1, duration: 0.12 }, POWER)
       .to(glowPwr, { opacity: 0.85, duration: 0.2 }, POWER)
       .to({}, { duration: 0.7 }, POWER + 0.2);
-    tl.eventCallback('onUpdate', () => {
-      const t = tl.time();
-      pct.textContent = String(Math.round(tl.progress() * 100)).padStart(3, '0');
-      let label = STEPS[0][1];
-      STEPS.forEach(([at, l]) => { if (t >= at) label = l; });
-      if (stepEl.textContent !== label) stepEl.textContent = label;
-      svg.classList.toggle('is-on', t >= POWER);
-    });
-    ScrollTrigger.create({ animation: tl, trigger: '.circuit', start: 'top top', end: '+=230%', pin: true, scrub: 0.6 });
 
-    // impulsions orange sur les bus une fois la carte alimentée
+    // un seul pilote pour les deux rendus : la progression du scroll
+    const drive = { p: 0 };
+    const update = () => {
+      prog = drive.p;
+      if (gl) gl.setProgress(prog);
+      else { tl.progress(prog); svg.classList.toggle('is-on', tl.time() >= POWER); }
+      hud(prog);
+    };
+    ScrollTrigger.create({
+      animation: gsap.to(drive, { p: 1, duration: 1, ease: 'none', onUpdate: update }),
+      trigger: sec, start: 'top top', end: '+=230%', pin: true, scrub: 0.6
+    });
+
+    // impulsions orange sur les bus (version SVG), une fois la carte alimentée
     const NSV = 'http://www.w3.org/2000/svg';
     const sparks = Array.from({ length: 22 }, (_, k) => {
       const p = pcb.sparkPaths[k % pcb.sparkPaths.length];
@@ -625,9 +652,9 @@
       return { p, c, len: p.getTotalLength(), t: rnd(), sp: 0.004 + rnd() * 0.006, vis: false };
     });
     let visible = false;
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe($('.circuit'));
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(sec);
     gsap.ticker.add(() => {
-      if (!visible) return;
+      if (!visible || gl) return;
       const on = svg.classList.contains('is-on');
       sparks.forEach(s => {
         if (!on) { if (s.vis) { s.c.setAttribute('opacity', 0); s.vis = false; } return; }
@@ -641,13 +668,14 @@
       });
     });
 
-    // légère inclinaison 3D à la souris
+    // légère inclinaison à la souris (version SVG ; la 3D a sa propre parallaxe)
     if (FINE) {
       const stage = $('.circuit__stage');
       gsap.set(stage, { transformPerspective: 1600 });
       const rx = gsap.quickTo(stage, 'rotationX', { duration: 1.4, ease: 'power3' });
       const ry = gsap.quickTo(stage, 'rotationY', { duration: 1.4, ease: 'power3' });
-      $('.circuit').addEventListener('mousemove', e => {
+      sec.addEventListener('mousemove', e => {
+        if (gl) return;
         ry((e.clientX / innerWidth - 0.5) * 6);
         rx(-(e.clientY / innerHeight - 0.5) * 5);
       });
@@ -1140,14 +1168,87 @@
   }
   const stepLB = d => { lbI = (lbI + d + lbList.length) % lbList.length; showLB(null); };
 
-  /* ---------- Univers : illustrations animées seulement quand elles sont visibles ---------- */
-  function univers() {
-    const svgs = $$('.acc .ill');
-    const io = new IntersectionObserver(es => es.forEach(e => {
-      if (!e.target.pauseAnimations) return;
-      e.isIntersecting ? e.target.unpauseAnimations() : e.target.pauseAnimations();
-    }));
-    svgs.forEach(s => io.observe(s));
+  /* ---------- Passions « Multivers » : couverture imprimée en trame + cases actives sur mobile ----------
+     La photo est réimprimée sur trois plaques (noir 45°, cyan 15°, magenta + jaune 75°/0°) dessinées
+     point par point sur des canvas ; les plaques couleur se recalent quand la case s'ouvre (CSS).
+     Sans canvas, la photo reste affichée telle quelle. */
+  function multivers() {
+    const sec = $('.mv'); if (!sec) return;
+    // mobile : la case bien visible dans la planche est « ouverte » (et seules les cases visibles s'animent)
+    const seen = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('is-in', e.intersectionRatio >= 0.6)), { threshold: [0, 0.6] });
+    $$('.mv-item', sec).forEach(f => seen.observe(f));
+
+    const box = $('.mv-photo', sec), img = box && $('img', box);
+    if (!img) return;
+    const idle = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 800 }) : fn => setTimeout(fn, 16);
+    const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const print = () => {
+      const W = innerWidth < 760 ? 640 : 900, H = Math.round(W * img.naturalHeight / img.naturalWidth);
+      // luminance lue sur une copie réduite, puis accentuée (masque flou) : les traits du visage
+      // restent lisibles une fois tramés ; les niveaux étalent les tons sans délaver la peau
+      const S = 3, sw = Math.ceil(W / S), sh = Math.ceil(H / S), n = sw * sh;
+      const src = document.createElement('canvas'); src.width = sw; src.height = sh;
+      const sg = src.getContext('2d', { willReadFrequently: true });
+      sg.imageSmoothingQuality = 'high'; sg.drawImage(img, 0, 0, sw, sh);
+      const px = sg.getImageData(0, 0, sw, sh).data;
+      const raw = new Float32Array(n), tmp = new Float32Array(n), lv = new Float32Array(n);
+      for (let i = 0; i < n; i++) raw[i] = (px[i * 4] * 0.2126 + px[i * 4 + 1] * 0.7152 + px[i * 4 + 2] * 0.0722) / 255;
+      const box2 = (from, to, dx, dy, len, count) => { // flou boîte r = 2, séparable
+        for (let a = 0; a < count; a++) for (let b = 0; b < len; b++) {
+          let s = 0, c = 0;
+          for (let k = -2; k <= 2; k++) { const q = b + k; if (q >= 0 && q < len) { s += from[a * dy + q * dx]; c++; } }
+          to[a * dy + b * dx] = s / c;
+        }
+      };
+      box2(raw, tmp, 1, sw, sw, sh); box2(tmp, lv, sw, 1, sh, sw);
+      for (let i = 0; i < n; i++) {
+        const l = raw[i] + 0.7 * (raw[i] - lv[i]);
+        lv[i] = Math.pow(Math.min(1, Math.max(0, (l - 0.04) / 0.76)), 0.95);
+      }
+      const L = (x, y) => {
+        x = Math.min(sw - 1.001, Math.max(0, x / S)); y = Math.min(sh - 1.001, Math.max(0, y / S));
+        const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * sw + x0, j = i + sw;
+        return (lv[i] * (1 - fx) + lv[i + 1] * fx) * (1 - fy) + (lv[j] * (1 - fx) + lv[j + 1] * fx) * fy;
+      };
+      const screen = (g, ink, deg, pitch, size) => {
+        const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), R = Math.hypot(W, H) / 2 + pitch;
+        const path = new Path2D();
+        for (let v = -R; v < R; v += pitch) for (let u = -R; u < R; u += pitch) {
+          const x = W / 2 + u * ca - v * sa, y = H / 2 + u * sa + v * ca;
+          if (x < -pitch || y < -pitch || x > W + pitch || y > H + pitch) continue;
+          const r = size(L(x, y)) * pitch;
+          if (r > 0.3) { path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832); }
+        }
+        g.fillStyle = ink; g.fill(path);
+      };
+      const plate = cls => {
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        c.className = 'mv-plate ' + cls; c.setAttribute('aria-hidden', 'true');
+        return c;
+      };
+      // fond en Ben-Day (jaune + magenta, gros points) ; sujet en noir + cyan, trame fine
+      const plates = [plate('mv-plate--my'), plate('mv-plate--c'), plate('mv-plate--k')];
+      const jobs = [
+        () => { const g = plates[0].getContext('2d');
+          screen(g, '#ffe600', 0, 9, l => 0.46 * smooth(0.82, 0.94, l));
+          g.globalCompositeOperation = 'multiply';
+          screen(g, '#ec008c', 75, 9, l => 0.4 * smooth(0.84, 0.96, l)); },
+        () => screen(plates[1].getContext('2d'), '#00a7e1', 15, 6, l => 0.4 * Math.sqrt(Math.max(0, (0.22 - l) / 0.22))),
+        () => screen(plates[2].getContext('2d'), '#0a0c0d', 45, 6, l => 0.6 * Math.sqrt(Math.max(0, (0.84 - l) / 0.84))),
+        () => { plates.forEach(c => box.appendChild(c)); requestAnimationFrame(() => box.classList.add('is-printed')); }
+      ];
+      // une plaque par tâche pour ne pas bloquer le défilement ; en cas d'échec, la photo reste
+      const run = () => { const job = jobs.shift(); if (!job) return; try { job(); idle(run); } catch (e) { jobs.length = 0; } };
+      idle(run);
+    };
+    const go = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      go.disconnect();
+      const ready = img.complete && img.naturalWidth ? Promise.resolve()
+        : new Promise((ok, ko) => { img.addEventListener('load', ok, { once: true }); img.addEventListener('error', ko, { once: true }); });
+      ready.then(print).catch(() => {});
+    }, { rootMargin: '600px 0px' });
+    go.observe(box);
   }
 
   /* ---------- Certifications : cascade SDR (spectre + waterfall) autour de 144 MHz ---------- */
@@ -1222,26 +1323,6 @@
     });
   }
 
-  /* ---------- Mannequinat : éditorial noir & blanc ---------- */
-  const ED = window.EDITO || [];
-  const EDITO_LIST = ED.map(e => ({ full: `assets/img/edito/${e.file}.webp`, alt: e.alt }));
-  const ED_LABELS = ['portrait', 'profil', 'profil', 'silhouette', 'trois-quarts', 'gros plan'];
-  function editorial() {
-    const box = $('.edito');
-    if (!box || !ED.length) return;
-    const fig = (e, i) => `
-      <figure class="ed ed--${i + 1}">
-        <button type="button" class="ed__frame" data-edito="${i}" data-cursor="voir" aria-label="Agrandir la photo ${i + 1} sur ${ED.length}">
-          <span class="ed__in"><img src="assets/img/edito/${e.file}${i === 0 ? '' : '-sm'}.webp" alt="${esc(e.alt)}" loading="lazy" decoding="async"></span>
-        </button>
-        <figcaption class="mono"><span>${pad(i + 1)} / ${pad(ED.length)}</span><span>${ED_LABELS[i] || ''}</span></figcaption>
-      </figure>`;
-    box.innerHTML = ED.slice(0, 2).map(fig).join('') +
-      `<div class="ed-quote"><span class="mono">séance · 23 mai 2026</span><p>La posture, le regard, le style.</p><span class="mono">noir &amp; blanc · 6 photos</span></div>` +
-      ED.slice(2).map((e, k) => fig(e, k + 2)).join('');
-    photoReveal($$('.ed', box), '.ed__frame', '.ed__in');
-  }
-
   // photo qui se dévoile de bas en haut, image en léger parallaxe dans son cadre
   function photoReveal(items, frameSel, innerSel) {
     if (!ANIM) return;
@@ -1311,47 +1392,6 @@
       gsap.matchMedia().add('(min-width: 901px)', () => {
         if (!CALM) gsap.fromTo(reels[1], { y: 60 }, { y: -60, ease: 'none', scrollTrigger: { trigger: box, start: 'top bottom', end: 'bottom top', scrub: true } });
       });
-    });
-  }
-
-  /* ---------- Mannequinat : film ---------- */
-  function film() {
-    const wrap = $('.film'), v = $('.film__video');
-    if (!wrap || !v) return;
-    const state = $('.film__state'), sound = $('.film__sound'), bar = $('.film__bar span');
-    let userPaused = false, inView = false;
-    const sync = () => {
-      const playing = !v.paused;
-      wrap.classList.toggle('is-playing', playing);
-      state.textContent = playing ? 'pause' : 'lecture';
-    };
-    const play = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
-    v.addEventListener('play', sync); v.addEventListener('pause', sync);
-    new IntersectionObserver(([e]) => {
-      inView = e.isIntersecting;
-      if (inView && !userPaused) play(); else if (!inView) v.pause();
-    }, { threshold: 0.35 }).observe(wrap);
-    $('[data-film-toggle]').addEventListener('click', () => {
-      if (v.paused) { userPaused = false; play(); } else { userPaused = true; v.pause(); }
-    });
-    $('[data-film-sound]').addEventListener('click', () => {
-      v.muted = !v.muted;
-      sound.textContent = v.muted ? 'son coupé' : 'son activé';
-      if (!v.muted && v.paused) { userPaused = false; play(); }
-    });
-    tick(() => { if (inView && v.duration) bar.style.transform = `scaleX(${(v.currentTime / v.duration).toFixed(4)})`; });
-    sync();
-
-    if (!ANIM) return;
-    const stage = $('.film-stage'), w = $('.mq .wrap');
-    gsap.matchMedia().add('(min-width: 901px)', () => {
-      // le cadre part de la largeur de la colonne et s'ouvre jusqu'aux bords de l'écran
-      const side = () => w.getBoundingClientRect().left + parseFloat(getComputedStyle(w).paddingLeft);
-      stage.classList.add('is-bleed');
-      const tl = gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top 92%', end: 'top 8%', scrub: 0.6, invalidateOnRefresh: true } });
-      tl.fromTo(wrap, { clipPath: () => `inset(7% ${side()}px 7% ${side()}px round 20px)` }, { clipPath: 'inset(0% 0px 0% 0px round 0px)', ease: 'none' }, 0)
-        .fromTo(v, { scale: CALM ? 1 : 1.18 }, { scale: 1, ease: 'none' }, 0);
-      return () => stage.classList.remove('is-bleed');
     });
   }
 
@@ -1476,8 +1516,6 @@
     if (t === lb) return closeLB();
 
     if (t.closest('[data-cert-open]')) return openLB(CERT_LIST, 0, $('.cert-doc__sheet'));
-    const edo = t.closest('[data-edito]');
-    if (edo) return openLB(EDITO_LIST, +edo.dataset.edito, edo);
     const cop = t.closest('[data-cop]');
     if (cop) return openLB(COP1_LIST, +cop.dataset.cop, cop);
 
@@ -1550,7 +1588,7 @@
   scope();
   proximity();
   indexList();
-  univers();
+  multivers();
   waterfall();
   mountTerminal($('[data-term]'));
   reveals();
@@ -1560,12 +1598,9 @@
   certSheet();
   fabrication();
   engagement();
-  editorial();
-  film();
   cvSheet();
   if (ANIM) {
     scrollAnims();
-    marquees();
     ScrollTrigger.sort();
   }
 
@@ -1577,5 +1612,4 @@
       if (t) lenis ? lenis.scrollTo(t, { immediate: true }) : t.scrollIntoView();
     }
   });
-  addEventListener('load', () => { if (HAS_GSAP) ScrollTrigger.refresh(); });
 })();

@@ -541,7 +541,8 @@
 
   // TP et comptes rendus de l'univers, en lien vers Google Drive
   const docsHTML = u => !(u.docs && u.docs.length) ? '' : `
-    <div class="dom__sub"><h4 class="mono">TP et comptes rendus · ${u.docs.length}</h4><span class="mono">documents sur Google Drive</span></div>
+    <details class="dom__more">
+    <summary class="dom__sub"><h4 class="mono">TP et comptes rendus · ${u.docs.length}</h4><span class="mono dom__more-hint">documents sur Google Drive</span><span class="dom__more-ico" aria-hidden="true"></span></summary>
     <ol class="udocs">${u.docs.map((d, k) => `
       <li class="udoc">
         <span class="udoc__meta mono"><span>${pad(k + 1)}</span><span>${esc(d.date)}</span><span>${esc(d.tool)}</span></span>
@@ -555,17 +556,20 @@
           ${d.open && byId[d.open] ? `<a class="udoc__proj mono" href="#projet-${d.open}" data-open="${d.open}">voir le projet →</a>` : ''}
         </span>
       </li>`).join('')}
-    </ol>`;
+    </ol>
+    </details>`;
 
   // photos de TP classées dans l'univers ; elles s'ouvrent dans la visionneuse du site (main.js)
   const photosHTML = u => !(u.photos && u.photos.length) ? '' : `
-    <div class="dom__sub"><h4 class="mono">au labo · ${u.photos.length} photos</h4><span class="mono">cliquer pour agrandir</span></div>
+    <details class="dom__more">
+    <summary class="dom__sub"><h4 class="mono">au labo · ${u.photos.length} photos</h4><span class="mono dom__more-hint">cliquer une photo pour l’agrandir</span><span class="dom__more-ico" aria-hidden="true"></span></summary>
     <div class="dphotos">${u.photos.map((ph, k) => `
       <button type="button" class="dphoto" data-ulb="${u.id}:${k}" data-cursor="zoom" aria-label="Agrandir : ${esc(ph.cap)}">
         <span class="dphoto__frame"><img src="${src(ph.src, 'sm')}" alt="${esc(ph.cap)}" loading="lazy" decoding="async"></span>
         <span class="dphoto__cap mono">${esc(ph.cap)}</span>
       </button>`).join('')}
-    </div>`;
+    </div>
+    </details>`;
 
   function render() {
     const toc = $('.dom-toc');
@@ -615,4 +619,8 @@
 
   render();
   liveOnlyWhenVisible();
+  // ouvrir ou fermer un bloc change la hauteur de la page : les déclencheurs au scroll sont recalculés
+  document.addEventListener('toggle', e => {
+    if (e.target.classList && e.target.classList.contains('dom__more') && window.ScrollTrigger) window.ScrollTrigger.refresh();
+  }, true);
 })();
