@@ -234,6 +234,7 @@ body.ember-elsewhere .nav__cta { background: var(--fg); color: var(--bg); }
 .menu a { display: flex; align-items: baseline; gap: 16px; font-size: clamp(26px, min(11vw, 5svh), 64px); line-height: 1.1; letter-spacing: -.035em; font-weight: 500; text-decoration: none; border-top: 1px solid rgba(252,251,248,.16); padding: 6px 0; }
 .menu a .mono { color: rgba(252,251,248,.5); }
 .menu__foot { margin-top: 24px; color: rgba(252,251,248,.6) !important; }
+.menu .menu__foot a { display: inline; font: inherit; letter-spacing: inherit; padding: 0; border: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 88px; overflow: hidden; }

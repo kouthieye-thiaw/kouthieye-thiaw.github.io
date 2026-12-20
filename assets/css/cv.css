@@ -55,6 +55,7 @@ html.embed .page { margin: 0; }
 .photo img { width: 100%; height: 100%; object-fit: cover; }
 .top__contact { font-size: 8.4pt; color: var(--ink); letter-spacing: .01em; }
 .top__contact i { font-style: normal; color: var(--mist); margin: 0 1.2mm; }
+.top__contact a { color: inherit; text-decoration: none; }
 .certs { display: flex; flex-wrap: wrap; gap: 1.6mm; margin-top: 3.2mm; }
 .cb { display: inline-flex; align-items: center; gap: 1.6mm; border: 1px solid var(--mist); border-radius: 48px; padding: .7mm 2.8mm; font-size: 8pt; color: var(--ink); line-height: 1.3; }
 .cb b { font-weight: 600; }
