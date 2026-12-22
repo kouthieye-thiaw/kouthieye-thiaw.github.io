@@ -575,7 +575,7 @@
     const toc = $('.dom-toc');
     if (toc) toc.innerHTML = U.map(u => {
       const n = P.filter(p => (p.univers || []).includes(u.id)).length;
-      return `<a href="#${u.id}" class="dom-toc__a"><span class="mono">${u.n}</span><span class="dom-toc__t">${esc(u.title)}</span><span class="mono">${n} projets</span></a>`;
+      return `<a href="#${u.id}" class="dom-toc__a"><span class="dom-toc__t">${esc(u.title)}</span><span class="mono">${n} projets</span></a>`;
     }).join('');
 
     U.forEach(u => {
@@ -584,7 +584,6 @@
       const head = $('.dom__head', el), banner = $('.dom__banner', el), list = $('.dom__projects', el);
       if (head) head.innerHTML = `
         <div class="dom__name">
-          <span class="mono dom__n">univers ${u.n}</span>
           <h3 class="dom__title" data-split>${esc(u.title)}.</h3>
         </div>
         <div class="dom__about">

@@ -17,6 +17,21 @@
   const ANIM = HAS_GSAP;
   const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // WebGL accéléré uniquement : en rendu logiciel, la 3D ferait saccader le scroll
+  const gpuOK = () => {
+    try {
+      const g = document.createElement('canvas').getContext('webgl2');
+      if (!g || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) return false;
+      const d = g.getExtension('WEBGL_debug_renderer_info');
+      const name = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
+      const lose = g.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      return !/swiftshader|llvmpipe|softpipe|software/i.test(name);
+    } catch (e) { return false; }
+  };
+  const LAB = gpuOK();
+  root.classList.toggle('lab-on', LAB);
+
   const P = window.PROJECTS || [];
   const UNIV = window.UNIVERS || [];
   // filtres de l'index : les trois univers, puis les projets personnels
@@ -46,7 +61,6 @@
     const feat = P.filter(p => p.featured);
     $('.hpanel--end').insertAdjacentHTML('beforebegin', feat.map((p, i) => `
       <a class="pcard" href="#projet-${p.id}" data-open="${p.id}" data-cursor="ouvrir">
-        <span class="pcard__num" aria-hidden="true">${pad(i + 1)}</span>
         <div class="pcard__media"><div class="pcard__par"><img src="${src(p.cover, 'sm')}" alt="${esc(p.alt || '')}" decoding="async"></div></div>
         <div class="pcard__body">
           <div class="pcard__meta mono"><span>${esc(p.frame)}</span><span>${p.year}</span></div>
@@ -113,6 +127,7 @@
   }
 
   function rollify(scope = document) {
+    if (!matchMedia('(hover: hover)').matches) return; // au doigt, pas de survol : le libellé reste un texte normal, qui peut passer à la ligne
     $$('[data-roll]:not([data-rolled])', scope).forEach(el => {
       const t = el.textContent.trim();
       el.dataset.rolled = '';
@@ -164,10 +179,7 @@
 
     return ready.then(() => new Promise(resolve => {
       ScrollTrigger.refresh();
-      // le trait se pose exactement sur l'oscilloscope du hero
-      const sc = $('.scope'), sr = sc.getBoundingClientRect();
-      let ly = sr.top + sr.height * 0.56, sh = sr.height;
-      if (ly > innerHeight * 0.92 || ly < innerHeight * 0.45) { ly = innerHeight * 0.74; sh = 160; }
+      const ly = innerHeight * 0.5, sh = Math.min(innerHeight * 0.62, 460);
       ov.style.setProperty('--ly', ly + 'px');
 
       // le nom, cloné à l'endroit exact du titre du hero
@@ -186,46 +198,55 @@
       cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const W = innerWidth, st = { sweep: 0, amp: 0, glow: 1 };
-      const fEl = $('.intro__f', ov), tEl = $('.intro__t', ov), status = $('.intro__status', ov);
-      const t0 = performance.now();
+      const fEl = $('.intro__f', ov), status = $('.intro__status', ov);
       const draw = () => {
         if (performance.now() - SCOPE.last > 120) SCOPE.t += 1 / 60;   // l'oscilloscope du hero n'avance pas : on fait avancer la phase ici
-        const t = SCOPE.t, A = st.amp * 0.24 * sh;
+        const t = SCOPE.t, A = st.amp * 0.56 * sh;
         ctx.clearRect(0, 0, W, innerHeight);
         const xEnd = W * st.sweep;
-        const yAt = u => ly + A * (0.9 + 0.1 * Math.sin(u * 30 + t * 4)) * Math.sin(u * 7 * Math.PI * 2 - t * 2.4);
+        const yAt = u => ly - A * Math.sin(u * 2.88 * Math.PI * 2);
         // grille discrète
         ctx.lineWidth = 1; ctx.strokeStyle = `rgba(252,251,248,${0.07 * st.glow})`; ctx.beginPath();
         const cols = Math.max(4, Math.round(W / 90));
-        for (let i = 1; i < cols; i++) { const x = Math.round(i * W / cols) + 0.5; ctx.moveTo(x, ly - sh * 0.56); ctx.lineTo(x, ly + sh * 0.44); }
+        for (let i = 1; i < cols; i++) { const x = Math.round(i * W / cols) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, innerHeight); }
         ctx.stroke();
         if (xEnd > 1) {
           ctx.beginPath();
           for (let x = 0; x <= xEnd; x += 2) { const y = yAt(x / W); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-          ctx.strokeStyle = `rgba(252,251,248,${0.95 * st.glow})`; ctx.lineWidth = 1.8; ctx.stroke();
-          ctx.fillStyle = `rgba(253,83,33,${st.glow})`;
+          ctx.strokeStyle = `rgba(253,83,33,${0.95 * st.glow})`; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = `rgba(252,251,248,${st.glow})`;
           ctx.beginPath(); ctx.arc(xEnd, yAt(xEnd / W), 5, 0, Math.PI * 2); ctx.fill();
         }
-        tEl.textContent = ((performance.now() - t0) / 1000).toFixed(3);
       };
       gsap.ticker.add(draw);
 
       const f = { v: 0 };
       const hud = $$('.intro__hud > span', ov), skip = $('.intro__skip', ov);
       const panels = $$('.intro__panel', ov);
-      const heroBits = $$('.hero__meta > *, .hero__lead, .hero__ctas > *');
+      const heroBits = $$('.hero__meta > *, .hero__lead, .hero__ctas > *, .dock');
       gsap.set(chars, { yPercent: 160 });
       gsap.set(dot, { scale: 0 });
 
-      const tl = gsap.timeline({
-        defaults: { ease: 'power3.out' },
-        onComplete: () => {
-          gsap.ticker.remove(draw);
-          done();
-          lenis && lenis.start();
-          resolve();
-        }
-      });
+      const finish = () => { gsap.ticker.remove(draw); done(); lenis && lenis.start(); resolve(); };
+      // sortie : la caméra 3D recule depuis l'écran ; sans 3D, l'écran s'ouvre en deux volets
+      const exit = () => {
+        const out = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: finish }), at = lab ? 0.75 : 0;
+        out.to([...hud, skip], { opacity: 0, duration: 0.3, ease: 'power1.out' }, 0);
+        if (lab) {
+          const k = { v: 1 }; lab.intro(1);
+          out.to([...panels, cv], { opacity: 0, duration: 0.7, ease: 'power1.inOut' }, 0.05)
+            .to(k, { v: 0, duration: 2.3, ease: 'power3.inOut', onUpdate: () => lab.intro(k.v) }, 0.2);
+        } else out.to(panels[0], { yPercent: -100, duration: 1.1, ease: 'expo.inOut' }, 0)
+          .to(panels[1], { yPercent: 100, duration: 1.1, ease: 'expo.inOut' }, 0)
+          .to(st, { glow: 0, duration: 0.6, ease: 'power1.inOut' }, 0.35);
+        out.to(name, { color: '#001011', duration: 0.6, ease: 'power2.inOut' }, 0.15 + at)
+          .from('.nav', { yPercent: -100, duration: 1, ease: 'expo.out', clearProps: 'transform' }, 0.6 + at)
+          .to(heroBits, { opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.06, clearProps: 'opacity' }, 0.6 + at);
+      };
+      gsap.set(heroBits, { opacity: 0 });
+      let left = false;
+      const leave = () => { if (left) return; left = true; if (LAB && !lab) status.textContent = 'chargement du labo'; Promise.race([labReady, wait(3500)]).then(exit); };
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: leave });
       tl.to(hud, { opacity: 1, duration: 0.6, stagger: 0.06 }, 0)
         .to(skip, { opacity: 1, duration: 0.4 }, 0.4)
         .to(st, { sweep: 1, duration: 0.85, ease: 'power2.inOut' }, 0.15)
@@ -234,16 +255,9 @@
         .to(chars, { yPercent: 0, duration: 1.2, ease: 'expo.out', stagger: 0.045 }, 1.0)
         .to(dot, { scale: 1, duration: 0.8, ease: 'back.out(3)' }, 1.9)
         .add(() => { status.textContent = 'signal verrouillé'; }, 2.1)
-        .addLabel('exit', 2.75)
-        .to(panels[0], { yPercent: -100, duration: 1.1, ease: 'expo.inOut' }, 'exit')
-        .to(panels[1], { yPercent: 100, duration: 1.1, ease: 'expo.inOut' }, 'exit')
-        .to([...hud, skip], { opacity: 0, duration: 0.3, ease: 'power1.out' }, 'exit')
-        .to(name, { color: '#001011', duration: 0.7, ease: 'power2.inOut' }, 'exit+=0.15')
-        .to(st, { glow: 0, duration: 0.6, ease: 'power1.inOut' }, 'exit+=0.35')
-        .from('.nav', { yPercent: -100, duration: 1, ease: 'expo.out', clearProps: 'transform' }, 'exit+=0.6')
-        .from(heroBits, { y: 24, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.06, clearProps: 'transform,opacity' }, 'exit+=0.5');
+        .to({}, { duration: 0.35 }, 2.4);
 
-      const skipTo = () => { if (tl.time() < tl.labels.exit) tl.play('exit'); };
+      const skipTo = () => { if (!left) tl.progress(1); };
       skip.addEventListener('click', skipTo);
       ov.addEventListener('click', skipTo);
       addEventListener('keydown', skipTo, { once: true });
@@ -395,8 +409,10 @@
       const lim = innerHeight * 0.92;
       const atEnd = scrollY + innerHeight >= root.scrollHeight - 4;
       let k = 0;
+      // texte épinglé dans une salle : il ne remonte pas, c'est l'arrivée de la salle qui le dévoile
+      const topOf = el => { const r = root.classList.contains('lab-on') && el.closest('.room__in'); return r ? r.getBoundingClientRect().top + innerHeight * 0.45 : el.getBoundingClientRect().top; };
       pending = pending.filter(el => {
-        if (!atEnd && el.getBoundingClientRect().top >= lim) return true;
+        if (!atEnd && topOf(el) >= lim) return true;
         onReveal(el, Math.min(k++, 6) * 0.08);
         return false;
       });
@@ -417,23 +433,17 @@
   }
 
   function scrollAnims() {
-    // titres : mots qui montent
+    // titres : mots qui montent (dans une salle épinglée, dès que la salle arrive)
+    const when = (el, start) => { const room = LAB && el.closest('.room'); return room ? { trigger: room, start: 'top 55%' } : { trigger: el, start }; };
     $$('[data-split]').forEach(el => {
-      gsap.from($$('.wi', el), { yPercent: 105, duration: 1.3, ease: 'power4.out', stagger: 0.045, scrollTrigger: { trigger: el, start: 'top 88%' } });
-    });
-
-    // en-têtes de section : filet qui se trace
-    $$('.sh').forEach(sh => {
-      gsap.timeline({ scrollTrigger: { trigger: sh, start: 'top 90%' } })
-        .from($('.sh__line', sh), { scaleX: 0, duration: 1.8, ease: 'expo.out' })
-        .from([$('.sh__l', sh), $('.sh__r', sh)], { y: 12, opacity: 0, duration: 1.1, ease: 'power3.out', stagger: 0.08 }, 0.1);
+      gsap.from($$('.wi', el), { yPercent: 105, duration: 1.3, ease: 'power4.out', stagger: 0.045, scrollTrigger: when(el, 'top 88%') });
     });
 
     // déclaration du profil : les mots s'allument au fil du scroll
     $$('[data-scrub-text]').forEach(el => {
       gsap.fromTo(splitPlain(el), { opacity: 0.12 }, {
         opacity: 1, ease: 'none', stagger: 0.1,
-        scrollTrigger: { trigger: el, start: 'top 80%', end: 'bottom 45%', scrub: 0.6 }
+        scrollTrigger: LAB && el.closest('.room') ? { trigger: el.closest('.room'), start: 'top 55%', end: 'top 2%', scrub: 0.6 } : { trigger: el, start: 'top 80%', end: 'bottom 45%', scrub: 0.6 }
       });
     });
 
@@ -456,13 +466,8 @@
       });
     });
 
-    // hero : le nom s'écarte et remonte
-    const hl = $$('.hero__line');
-    gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } })
-      .to(hl[0], { xPercent: -9, ease: 'none' }, 0)
-      .to(hl[1], { xPercent: 9, ease: 'none' }, 0)
-      .to('.hero__title', { yPercent: -22, ease: 'none' }, 0)
-      .to('.hero__bottom', { yPercent: -50, opacity: 0, ease: 'none' }, 0);
+    // entrée : le texte s'efface pendant que l'appareil part vers le haut
+    gsap.to('.hero__col', { yPercent: LAB ? -14 : 0, opacity: LAB ? 0.2 : 1, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
 
     // offres
     gsap.from('.offer', { y: 40, opacity: 0, duration: 1.2, ease: 'power3.out', stagger: 0.1, clearProps: 'transform,opacity', scrollTrigger: { trigger: '.offers', start: 'top 85%' } });
@@ -476,61 +481,64 @@
     gsap.from('.acc__item', { y: 40, opacity: 0, duration: 1.2, ease: 'power3.out', stagger: 0.08, clearProps: 'transform,opacity', scrollTrigger: { trigger: '.acc', start: 'top 85%' } });
 
     // contact : grandes lettres
-    gsap.from($$('.contact__big .ch, .contact__big .ember-dot'), { yPercent: 110, duration: 1.4, ease: 'expo.out', stagger: 0.025, scrollTrigger: { trigger: '.contact__big', start: 'top 85%' } });
+    gsap.from($$('.contact__big .ch, .contact__big .ember-dot'), { yPercent: 110, duration: 1.4, ease: 'expo.out', stagger: 0.025, scrollTrigger: when($('.contact__big'), 'top 85%') });
 
-    // pied de page : le logo se compose au scroll
-    const fw = splitChars($('.footer__word'));
-    gsap.from(fw, { yPercent: 105, ease: 'none', stagger: 0.06, scrollTrigger: { trigger: '.footer', start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
   }
 
-  /* ---------- Oscilloscope du hero ---------- */
-  function scope() {
-    const c = $('.scope__canvas');
-    if (!c) return;
-    const ctx = c.getContext('2d'), hero = $('.hero');
-    const freqEl = $('.scope__freq'), ampEl = $('.scope__amp');
-    let w = 0, h = 0, tx = 0.5, ty = 0.5, fx = 0.5, fy = 0.5, visible = true;
-    const resize = () => {
-      const dpr = Math.min(2, devicePixelRatio || 1);
-      w = c.clientWidth; h = c.clientHeight;
-      c.width = w * dpr; c.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  /* ---------- Entrée : l'oscilloscope réglable, puis la visite 3D (assets/js/lab) ---------- */
+  let lab = null, labReady = Promise.resolve(null);
+  function osc() {
+    const dock = $('.dock'); if (!dock) return;
+    const url = f => new URL('assets/js/lab/' + f, document.baseURI).href;
+    const core = import(url('scope-core.js')).then(m => { const s = new m.Scope(); m.dock(dock, s); return s; });
+    // à plat : l'écran seul, avec les mêmes réglages
+    const flat = s => {
+      const box = $('.osc__flat'); let vis = true;
+      box.appendChild(s.c);
+      new IntersectionObserver(([e]) => { vis = e.isIntersecting; }).observe(box);
+      tick(() => { if (vis && !document.hidden) s.draw(performance.now()); });
     };
-    resize();
-    addEventListener('resize', resize);
-    hero.addEventListener('mousemove', e => { tx = e.clientX / innerWidth; ty = e.clientY / innerHeight; });
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(c);
-
-    const draw = () => {
-      if (!visible || document.hidden || !w) return;
-      fx += (tx - fx) * 0.045; fy += (ty - fy) * 0.045; SCOPE.t += 1 / 60; SCOPE.last = performance.now();
-      const t = SCOPE.t;
-      const damp = 1 - Math.min(1, scrollY / (hero.offsetHeight * 0.85));
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,16,17,.10)'; ctx.beginPath();
-      const cols = Math.max(4, Math.round(w / 90));
-      for (let i = 1; i < cols; i++) { const x = Math.round(i * w / cols) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, h); }
-      for (let j = 1; j < 4; j++) { const y = Math.round(j * h / 4) + 0.5; ctx.moveTo(0, y); ctx.lineTo(w, y); }
-      ctx.stroke();
-
-      const cycles = 2.5 + fx * 9;
-      const amp = (0.12 + (1 - fy) * 0.24) * h * (0.08 + 0.92 * damp);
-      const mid = h * 0.56;
-      const yAt = u => mid + amp * (0.9 + 0.1 * Math.sin(u * 30 + t * 4)) * Math.sin(u * cycles * Math.PI * 2 - t * 2.4);
-      ctx.beginPath(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#001011';
-      for (let x = 0; x <= w; x += 2) { const y = yAt(x / w); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.stroke();
-
-      const u = Math.min(0.98, Math.max(0.02, fx)), mx = u * w;
-      ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(0,16,17,.35)';
-      ctx.beginPath(); ctx.moveTo(mx + 0.5, 0); ctx.lineTo(mx + 0.5, h); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#fd5321'; ctx.beginPath(); ctx.arc(mx, yAt(u), 4.5, 0, Math.PI * 2); ctx.fill();
-
-      freqEl.textContent = `f = ${(144 + (fx - 0.5) * 60).toFixed(3)} MHz`;
-      ampEl.textContent = (0.5 + (1 - fy) * 1.5).toFixed(2);
+    if (!LAB) { core.then(flat).catch(() => {}); return; }
+    // 3D impossible (réseau, pilote graphique) : le site revient à plat, sans rien perdre
+    const giveUp = (err, api) => {
+      console.info('[visite 3D] indisponible, le site reste à plat :', err && err.message);
+      lab = null; root.classList.remove('lab-on');
+      if (caseOpen) renderCase(caseIdx); // fiche ouverte : même projet, version sans 3D
+      if (api) api.st.c.remove();
+      core.then(flat).catch(() => {});
+      if (HAS_GSAP) ScrollTrigger.refresh();
+      return null;
     };
-    tick(draw);
+    labReady = Promise.all([core, import(url('index.js'))])
+      .then(([scope, m]) => m.boot({ scope, P, calm: CALM, tick, open: id => openCase(id), go: h => goTo(h) }))
+      .then(api => { lab = api; api.st.onDead = () => giveUp(new Error('contexte graphique perdu'), api); return api; })
+      .catch(e => giveUp(e));
+  }
+
+  /* ---------- Plan de la visite : les salles, et la visite guidée ---------- */
+  function plan() {
+    if (!LAB) return;
+    const R = [['#hero', 'oscilloscope'], ['#profil', 'profil'], ['.circuit', 'carte KT-26'], ['#projets', 'projets'], ['#univers', 'univers'], ['#competences', 'compétences'], ['#certifications', 'certifications'], ['#parcours', 'parcours'], ['#engagement', 'engagement'], ['#passions', 'passions'], ['#cv', 'cv'], ['#contact', 'contact']];
+    const el = document.createElement('nav'); el.className = 'plan'; el.setAttribute('aria-label', 'Plan de la visite');
+    el.innerHTML = R.map(([s, n], i) => `<a href="${s[0] === '#' ? s : '#top'}" data-i="${i}"><span>${n}</span></a>`).join('') + (lenis ? '<button type="button" aria-pressed="false" aria-label="Visite guidée"><span>visite guidée</span></button>' : '');
+    document.body.appendChild(el);
+    const at = R.map(([s]) => $(s)), links = $$('a', el), btn = $('button', el);
+    const topOf = i => (at[i].closest('.pin-spacer') || at[i]).getBoundingClientRect().top + scrollY;
+    let raf = 0, cur = -1, on = false, timer = 0;
+    const mark = () => { raf = 0; let k = 0; at.forEach((a, i) => { if ((a.closest('.pin-spacer') || a).getBoundingClientRect().top <= innerHeight * 0.5) k = i; }); if (k !== cur) { cur = k; links.forEach((l, i) => l.setAttribute('aria-current', i === k)); } };
+    addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true }); mark();
+    el.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); e.stopPropagation(); stop(); const y = topOf(+a.dataset.i); lenis ? lenis.scrollTo(y, { duration: 1.6 }) : scrollTo({ top: y }); });
+    // guidée : on entre dans chaque salle, on la traverse lentement, puis on passe à la suivante
+    const stop = () => { if (!on) return; on = false; clearTimeout(timer); btn.setAttribute('aria-pressed', 'false'); if (lenis) lenis.scrollTo(scrollY, { immediate: true }); };
+    const run = i => {
+      if (!on) return;
+      if (i >= R.length) return stop();
+      const y = topOf(i), more = R[i][0] === '.circuit' ? at[i].closest('.pin-spacer').offsetHeight - innerHeight : i ? innerHeight * 0.55 : 0, slow = R[i][0] === '.circuit' ? 8 : 5;
+      lenis.scrollTo(y, { duration: 1.8, easing: u => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2) });
+      timer = setTimeout(() => { if (!on) return; if (more) lenis.scrollTo(y + more, { duration: slow, easing: u => u }); timer = setTimeout(() => run(i + 1), more ? slow * 1000 : 3000); }, 1900);
+    };
+    if (btn) btn.addEventListener('click', () => { if (on) return stop(); on = true; btn.setAttribute('aria-pressed', 'true'); run(Math.min(cur, R.length - 1)); });
+    ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, e => { if (on && !el.contains(e.target)) stop(); }, { passive: true }));
   }
 
   /* ---------- Interlude : une carte électronique qui s'assemble au scroll ----------
@@ -561,25 +569,13 @@
     const hint = $('.circuit__hint');
     if (hint) hint.textContent = `${FINE ? 'Survolez' : 'Touchez'} un composant pour l’identifier. Le bouton SW1 redémarre la carte.`;
 
-    // WebGL accéléré uniquement : en rendu logiciel, la 3D ferait saccader le scroll
-    const gpuOK = () => {
-      try {
-        const g = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
-        if (!g) return false;
-        const d = g.getExtension('WEBGL_debug_renderer_info');
-        const name = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
-        const lose = g.getExtension('WEBGL_lose_context');
-        if (lose) lose.loseContext();
-        return !/swiftshader|llvmpipe|softpipe|software/i.test(name);
-      } catch (e) { return false; }
-    };
     // vue 3D : chargée une fois, au repos après l'intro, ou plus tôt si la section approche
     const canvas = $('.circuit__gl');
     let started = false;
     const go = () => {
       if (started || !canvas || !pcb.data) return;
       started = true;
-      if (!gpuOK()) { canvas.remove(); return; }
+      if (!LAB) { canvas.remove(); return; }
       import(new URL('assets/js/board3d.js', document.baseURI).href)
         .then(m => m.mount(canvas, pcb.data, {
           calm: CALM,
@@ -639,7 +635,7 @@
     };
     ScrollTrigger.create({
       animation: gsap.to(drive, { p: 1, duration: 1, ease: 'none', onUpdate: update }),
-      trigger: sec, start: 'top top', end: '+=230%', pin: true, scrub: 0.6
+      trigger: sec, start: 'top top', end: '+=190%', pin: true, scrub: 0.6
     });
 
     // impulsions orange sur les bus (version SVG), une fois la carte alimentée
@@ -716,9 +712,14 @@
           }
         }
       });
+      // au clavier : la bande défile jusqu'à la carte qui reçoit le focus
+      cards.forEach(c => c.addEventListener('focus', () => {
+        if (!c.matches(':focus-visible')) return;
+        const s = tween.scrollTrigger, k = Math.min(1, Math.max(0, (c.offsetLeft - innerWidth * 0.3) / dist())), y = s.start + k * (s.end - s.start);
+        lenis ? lenis.scrollTo(y, { duration: 0.8 }) : scrollTo({ top: y });
+      }));
       if (!CALM) cards.forEach(c => {
         gsap.fromTo($('.pcard__par', c), { xPercent: 7 }, { xPercent: -7, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
-        gsap.fromTo($('.pcard__num', c), { xPercent: -40 }, { xPercent: 40, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tween, start: 'left right', end: 'right left', scrub: true } });
       });
       gsap.from(cards, { y: 60, opacity: 0, duration: 1.3, ease: 'power3.out', stagger: 0.08, clearProps: 'transform,opacity', scrollTrigger: { trigger: wrap, start: 'top 70%' } });
     });
@@ -891,9 +892,28 @@
         <span class="fig__v">${f.p || ''}<span data-cnt="${f.v}" data-dec="${f.d || 0}">${fmt(f.v, f.d)}</span>${f.u ? `<small>${esc(f.u)}</small>` : ''}</span>
         <span class="fig__l">${esc(f.l)}</span>
       </div>`).join('');
-    return `
+    const stops = lab && lab.stops(p.id);
+    const cat = `<p class="case__cat mono"><span>${esc(labelOf(p))}</span></p>`;
+    const meta = `<dl class="case__meta">
+          <div><dt>année</dt><dd>${esc(p.year)}</dd></div>
+          <div><dt>cadre</dt><dd>${esc(p.frame)}</dd></div>
+          <div><dt>période</dt><dd>${esc(p.duration)}</dd></div>
+          <div><dt>rôle</dt><dd>${esc(p.role)}</dd></div>
+        </dl>`;
+    return `${stops ? `
+      <section class="tour3d" style="height:${100 + stops.length * 62}svh" aria-label="Visite 3D du projet">
+        <div class="tour3d__pin">
+          <div class="tour3d__view"><div class="tour3d__slot"></div></div>
+          <div class="tour3d__txt"><div class="wrap">
+            <div class="tour3d__stop is-on">${cat}<h2 class="case__title" id="case-title">${esc(p.title)}</h2><p class="tour3d__short">${esc(p.short)}</p></div>
+            ${stops.map(([h, d]) => `<div class="tour3d__stop"><h3 class="tour3d__h">${esc(h)}</h3><p class="tour3d__p" style="margin-top:14px">${esc(d)}</p></div>`).join('')}
+            <div class="tour3d__dots no3d">${[p.title, ...stops.map(s => s[0])].map((n2, k) => `<button type="button" aria-label="Étape ${k + 1} : ${esc(n2)}" aria-current="${!k}"></button>`).join('')}<a class="tour3d__skip" href="#case-after" data-skip3d>aller au dossier</a></div>
+          </div></div>
+        </div>
+      </section>
+      <div class="case__after wrap" id="case-after">${meta}</div>` : `
       <header class="case__head wrap">
-        <p class="case__cat mono"><span>(${pad(i + 1)})</span><span>${esc(labelOf(p))}</span>${p.isNew ? `<span class="badge-new mono">${p.isNew === true ? 'nouveau · BUT 3' : esc(p.isNew)}</span>` : ''}${p.wip ? '<span class="badge-new mono">en cours</span>' : ''}</p>
+        <p class="case__cat mono"><span>${esc(labelOf(p))}</span>${p.isNew ? `<span class="badge-new mono">${p.isNew === true ? 'nouveau · BUT 3' : esc(p.isNew)}</span>` : ''}${p.wip ? '<span class="badge-new mono">en cours</span>' : ''}</p>
         <h2 class="case__title" id="case-title">${esc(p.title)}</h2>
         <dl class="case__meta">
           <div><dt>année</dt><dd>${esc(p.year)}</dd></div>
@@ -901,7 +921,7 @@
           <div><dt>période</dt><dd>${esc(p.duration)}</dd></div>
           <div><dt>rôle</dt><dd>${esc(p.role)}</dd></div>
         </dl>
-      </header>
+      </header>`}
       <figure class="case__cover${isSvg ? ' case__cover--svg' : ''}" data-lb="0" data-cursor="zoom">
         <div class="case__cover-par"><img src="${src(p.cover)}" alt="${esc(p.alt || '')}"></div>
       </figure>
@@ -990,6 +1010,12 @@
     rollify(caseContent);
     caseScroll.scrollTop = 0;
     history.replaceState(null, '', '#projet-' + p.id);
+    const tour = $('.tour3d', caseContent);
+    if (tour) { const L = lab; L.openProject(p.id, tour, caseScroll); caseCleanup.push(() => L.closeProject()); }
+    else if (LAB && !lab) { // fiche ouverte avant la fin du chargement : la 3D arrive dès qu'elle est prête
+      let live = true; caseCleanup.push(() => { live = false; });
+      labReady.then(() => { if (live && lab && caseOpen && caseScroll.scrollTop < 40) swapCase(i); });
+    }
 
     // apparitions dans la fenêtre + compteurs
     const schedule = revealer($$('[data-cr]', caseContent), (el, d) => {
@@ -1005,12 +1031,15 @@
     caseCleanup.push(() => caseScroll.removeEventListener('scroll', schedule));
     setTimeout(schedule, ANIM ? 700 : 0);
 
-    // parallaxe de la couverture
-    const par = $('.case__cover-par', caseContent);
+    // parallaxe de la couverture : selon la place du cadre à l'écran, dans la marge de 12 % prévue en CSS
+    const par = $('.case__cover-par', caseContent), cadre = par.parentElement, fixe = !ANIM || CALM || cadre.classList.contains('case__cover--svg');
     const onScroll = () => {
-      const y = caseScroll.scrollTop;
-      caseBar.classList.toggle('is-stuck', y > 8);
-      if (ANIM && !CALM && !par.parentElement.classList.contains('case__cover--svg')) par.style.transform = `translate3d(0,${(y * 0.16).toFixed(1)}px,0)`;
+      caseBar.classList.toggle('is-stuck', caseScroll.scrollTop > 8);
+      if (fixe) return;
+      const r = cadre.getBoundingClientRect(), H = innerHeight;
+      if (r.bottom < 0 || r.top > H) return;
+      const k = Math.max(-1, Math.min(1, (H - r.top * 2 - r.height) / (H + r.height)));
+      par.style.transform = `translate3d(0,${(k * r.height * 0.11).toFixed(1)}px,0)`;
     };
     caseScroll.addEventListener('scroll', onScroll, { passive: true });
     caseCleanup.push(() => caseScroll.removeEventListener('scroll', onScroll));
@@ -1043,8 +1072,8 @@
     lastFocus = document.activeElement;
     caseOpen = true;
     closeMenu();
-    renderCase(i);
     caseEl.hidden = false;
+    renderCase(i);
     document.body.classList.add('case-open');
     lenis && lenis.stop();
     root.classList.remove('c-lab', 'c-link');
@@ -1251,78 +1280,6 @@
     go.observe(box);
   }
 
-  /* ---------- Certifications : cascade SDR (spectre + waterfall) autour de 144 MHz ---------- */
-  function waterfall() {
-    const fall = $('.wf__fall'), spec = $('.wf__spec'), fEl = $('.wf__f');
-    if (!fall) return;
-    const fc = fall.getContext('2d'), sc = spec.getContext('2d');
-    const stops = [[0, [0, 11, 12]], [0.3, [13, 28, 29]], [0.55, [44, 62, 63]], [0.78, [150, 112, 88]], [1, [253, 83, 33]]];
-    const LUT = Array.from({ length: 256 }, (_, k) => {
-      const v = k / 255;
-      for (let i = 1; i < stops.length; i++) {
-        if (v <= stops[i][0]) {
-          const [a0, c0] = stops[i - 1], [a1, c1] = stops[i], m = (v - a0) / (a1 - a0);
-          return c0.map((c, j) => Math.round(c + (c1[j] - c) * m));
-        }
-      }
-      return stops[stops.length - 1][1];
-    });
-    const g = (u, c, w) => { const d = (u - c) / w; return Math.exp(-d * d); };
-    let W = 0, H = 0, SH = 0, dpr = 1, t = 0, visible = false, row = null, vals = null, smooth = null, centre = 0.5;
-    const amp = u =>
-      Math.random() * 0.3 +
-      0.82 * g(u, centre, 0.006) +
-      0.32 * g(u, centre, 0.03) * (0.55 + 0.45 * Math.sin(t * 3.1)) +
-      0.7 * g(u, 0.74, 0.0035) * ((Math.floor(t * 5) % 7) < 4 ? 1 : 0) +
-      0.26 * g(u, 0.27 + 0.02 * Math.sin(t * 0.3), 0.01);
-    const line = () => {
-      t += 1 / 60;
-      centre = 0.5 + 0.004 * Math.sin(t * 0.6);
-      for (let x = 0; x < W; x++) {
-        const v = amp(x / W);
-        vals[x] = v;
-        const c = LUT[Math.min(255, (v * 255) | 0)], i = x * 4;
-        row.data[i] = c[0]; row.data[i + 1] = c[1]; row.data[i + 2] = c[2]; row.data[i + 3] = 255;
-      }
-    };
-    const resize = () => {
-      dpr = Math.min(2, devicePixelRatio || 1);
-      W = Math.max(1, Math.round(fall.clientWidth * dpr));
-      H = Math.max(1, Math.round(fall.clientHeight * dpr));
-      SH = Math.max(1, Math.round(spec.clientHeight * dpr));
-      fall.width = W; fall.height = H; spec.width = W; spec.height = SH;
-      row = fc.createImageData(W, 1);
-      vals = new Float32Array(W); smooth = new Float32Array(W);
-      for (let y = H - 1; y >= 0; y--) { line(); fc.putImageData(row, 0, y); }
-      drawSpec();
-    };
-    const drawSpec = () => {
-      sc.clearRect(0, 0, W, SH);
-      sc.beginPath();
-      for (let x = 0; x < W; x += 2) {
-        smooth[x] = smooth[x] * 0.65 + vals[x] * 0.35;
-        const y = SH - 3 - Math.min(1, smooth[x]) * SH * 0.82;
-        x ? sc.lineTo(x, y) : sc.moveTo(x, y);
-      }
-      sc.strokeStyle = '#fcfbf8'; sc.lineWidth = 1.2 * dpr; sc.stroke();
-      sc.lineTo(W, SH); sc.lineTo(0, SH); sc.closePath();
-      sc.fillStyle = 'rgba(252,251,248,.06)'; sc.fill();
-      const cx = Math.round(centre * W) + 0.5;
-      sc.setLineDash([3 * dpr, 4 * dpr]); sc.strokeStyle = 'rgba(253,83,33,.8)'; sc.lineWidth = dpr;
-      sc.beginPath(); sc.moveTo(cx, 0); sc.lineTo(cx, SH); sc.stroke(); sc.setLineDash([]);
-      fEl.textContent = `${(143.5 + centre).toFixed(3)} MHz`;
-    };
-    new ResizeObserver(resize).observe(fall);
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(fall);
-    tick(() => {
-      if (!visible || document.hidden || !W) return;
-      fc.drawImage(fall, 0, 0, W, H - 1, 0, 1, W, H - 1);
-      line();
-      fc.putImageData(row, 0, 0);
-      drawSpec();
-    });
-  }
-
   // photo qui se dévoile de bas en haut, image en léger parallaxe dans son cadre
   function photoReveal(items, frameSel, innerSel) {
     if (!ANIM) return;
@@ -1418,32 +1375,6 @@
     }
   }
 
-  /* ---------- CV : feuille A4 en aperçu ---------- */
-  function cvSheet() {
-    const sheet = $('.sheet');
-    if (!sheet) return;
-    const fit = () => sheet.style.setProperty('--s', (sheet.clientWidth / 794).toFixed(4));
-    new ResizeObserver(fit).observe(sheet);
-    fit();
-    if (!ANIM) return;
-    gsap.fromTo(sheet, { rotationX: 34, y: 140, scale: 0.86, transformPerspective: 1800 }, {
-      rotationX: 0, y: 0, scale: 1, ease: 'none',
-      scrollTrigger: { trigger: '.cvsec__sheet', start: 'top 98%', end: 'top 30%', scrub: 0.6 }
-    });
-    if (FINE) {
-      const tilt = $('.sheet-tilt'), area = $('.cvsec__sheet');
-      gsap.set(tilt, { transformPerspective: 1400 });
-      const rx = gsap.quickTo(tilt, 'rotationX', { duration: 0.9, ease: 'power3' });
-      const ry = gsap.quickTo(tilt, 'rotationY', { duration: 0.9, ease: 'power3' });
-      area.addEventListener('mousemove', e => {
-        const r = tilt.getBoundingClientRect();
-        ry(((e.clientX - r.left) / r.width - 0.5) * 10);
-        rx(-((e.clientY - r.top) / r.height - 0.5) * 8);
-      });
-      area.addEventListener('mouseleave', () => { rx(0); ry(0); });
-    }
-  }
-
   /* ---------- Contact ---------- */
   function proximity() {
     const big = $('.contact__big');
@@ -1526,6 +1457,7 @@
       return;
     }
 
+    if (t.closest('[data-skip3d]')) { e.preventDefault(); const a = $('.case__after', caseContent); return caseScroll.scrollTo({ top: a.offsetTop - 73, behavior: CALM ? 'auto' : 'smooth' }); }
     const nx = t.closest('[data-next]');
     if (nx) { e.preventDefault(); return openCase(nx.dataset.next); }
 
@@ -1585,12 +1517,11 @@
   spots();
   copy();
   clock();
-  scope();
+  osc();
+  plan();
   proximity();
   indexList();
   multivers();
-  waterfall();
-  mountTerminal($('[data-term]'));
   reveals();
   // les sections épinglées sont créées dans l'ordre de la page
   circuit();
@@ -1598,7 +1529,6 @@
   certSheet();
   fabrication();
   engagement();
-  cvSheet();
   if (ANIM) {
     scrollAnims();
     ScrollTrigger.sort();
@@ -1606,7 +1536,7 @@
 
   intro().then(() => {
     const m = /^#projet-([\w-]+)$/.exec(initialHash);
-    if (m && byId[m[1]]) openCase(m[1]);
+    if (m && byId[m[1]]) Promise.race([labReady, new Promise(r => setTimeout(r, 3500))]).then(() => openCase(m[1]));
     else if (initialHash.length > 1) {
       const t = document.getElementById(initialHash.slice(1));
       if (t) lenis ? lenis.scrollTo(t, { immediate: true }) : t.scrollIntoView();

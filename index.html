@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/lab.css">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
   <script>document.documentElement.classList.add('js'); if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; try { if (!sessionStorage.getItem('kt-intro')) document.documentElement.classList.add('intro-on'); } catch (e) { document.documentElement.classList.add('intro-on'); }</script>
@@ -38,8 +39,6 @@
       <span class="intro__tl"><b>(k)thiaw</b> · portfolio 2026</span>
       <span class="intro__tr"><i></i><span class="intro__status">mise sous tension</span></span>
       <span class="intro__bl">CH1 · <b class="intro__f">000.000</b> MHz</span>
-      <span class="intro__br">t = <b class="intro__t">0.000</b> s</span>
-      <span class="intro__tag">BUT GEII · électronique &amp; systèmes embarqués · Bordeaux</span>
     </div>
     <button type="button" class="intro__skip" tabindex="-1">passer →</button>
   </div>
@@ -67,67 +66,67 @@
 
   <div class="menu" id="menu" data-lenis-prevent hidden>
     <nav aria-label="Menu mobile">
-      <a href="#profil"><span class="mono">01</span>profil</a>
-      <a href="#projets"><span class="mono">02</span>projets</a>
-      <a href="#univers"><span class="mono">03</span>univers</a>
-      <a href="#competences"><span class="mono">04</span>compétences</a>
-      <a href="#certifications"><span class="mono">05</span>certifications</a>
-      <a href="#parcours"><span class="mono">06</span>parcours</a>
-      <a href="#engagement"><span class="mono">07</span>engagement</a>
-      <a href="#passions"><span class="mono">08</span>passions</a>
-      <a href="#cv"><span class="mono">09</span>cv</a>
-      <a href="#contact"><span class="mono">10</span>contact</a>
+      <a href="#profil">profil</a>
+      <a href="#projets">projets</a>
+      <a href="#univers">univers</a>
+      <a href="#competences">compétences</a>
+      <a href="#certifications">certifications</a>
+      <a href="#parcours">parcours</a>
+      <a href="#engagement">engagement</a>
+      <a href="#passions">passions</a>
+      <a href="#cv">cv</a>
+      <a href="#contact">contact</a>
     </nav>
-    <p class="menu__foot mono">thiawkouthieye@gmail.com · +33 7 45 35 58 13 · <a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></p>
+    <p class="menu__foot mono"><span>thiawkouthieye@gmail.com</span><span>+33 7 45 35 58 13</span><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></p>
   </div>
 
   <main id="top">
 
     <!-- (00) Hero -->
     <section class="hero" id="hero">
-      <div class="wrap hero__meta">
-        <span class="mono">(00) portfolio — 2026</span>
-        <span class="hero__badges"><a href="#certifications" class="status status--cert">licence radioamateur · HAREC</a></span>
-      </div>
-      <h1 class="hero__title wrap" aria-label="Kouthieye Thiaw">
-        <span class="hero__line" aria-hidden="true">Kouthieye</span>
-        <span class="hero__line hero__line--2" aria-hidden="true">Thiaw<span class="hero__dot"></span></span>
-      </h1>
-      <div class="wrap hero__bottom">
-        <p class="hero__lead">Étudiant en 3<sup>e</sup> année de BUT GEII, parcours Électronique et Systèmes Embarqués, à l’IUT de Bordeaux. Je conçois, je programme et je teste des systèmes, en électronique et embarqué, en automatisme et en énergie, du schéma jusqu’au banc de test.</p>
-        <div class="hero__ctas">
+      <div class="wrap hero__grid">
+        <div class="hero__col">
+          <h1 class="hero__title" aria-label="Kouthieye Thiaw">
+            <span class="hero__line" aria-hidden="true">Kouthieye</span>
+            <span class="hero__line" aria-hidden="true">Thiaw<span class="hero__dot"></span></span>
+          </h1>
+          <p class="hero__lead">Étudiant en 3<sup>e</sup> année de BUT GEII, parcours Électronique et Systèmes Embarqués, à l’IUT de Bordeaux. Je conçois, je programme et je teste des systèmes, en électronique et embarqué, en automatisme et en énergie, du schéma jusqu’au banc de test.</p>
+          <div class="hero__ctas">
           <a href="#projets" class="pill" data-magnetic=".2">
             <span class="pill__icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></span>
             <span data-roll>voir les projets</span>
           </a>
           <a href="cv.html" class="ghost" target="_blank" rel="noopener"><span data-roll>le CV en une page</span></a>
         </div>
-      </div>
-      <div class="scope" aria-hidden="true">
-        <canvas class="scope__canvas"></canvas>
-        <div class="scope__hud wrap mono">
-          <span>CH1 · <b class="scope__amp">1.00</b> V/div</span>
-          <span class="scope__freq">f = 144.000 MHz</span>
-          <span class="scope__run">RUN</span>
         </div>
+        <div class="osc__slot"><div class="osc__flat"></div></div>
       </div>
+      <div class="wrap"><div class="dock" role="group" aria-label="Oscilloscope : choisissez un signal et réglez l’image pour en savoir plus sur moi"></div></div>
     </section>
 
     <!-- (01) Profil -->
     <section class="section" id="profil">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">profil</span><span class="sh__r">(01)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="profil">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">profil</span></header>
 
         <p class="statement" data-scrub-text>Bachelier à Dakar, formé à Rouen puis à Bordeaux. Je conçois des cartes électroniques, je mesure des signaux et je fiabilise des systèmes&nbsp;— de la schématique jusqu’au banc de test.</p>
-
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <div class="profil__grid">
           <figure class="portrait" data-img-reveal>
-            <div class="portrait__par" data-parallax><img src="assets/img/profil-stage.webp" alt="Intérieur d’une alimentation bas bruit Bornus câblée pendant le stage chez Exail" loading="lazy" decoding="async"></div>
-            <figcaption class="mono">alimentation Bornus câblée en stage — Exail, 2026</figcaption>
+            <div class="portrait__par" data-parallax><img src="assets/img/profil-carte.webp" width="920" height="1150" alt="Carte électronique blanche Module Joueur JRC, fabriquée et soudée, avec ses quatre boutons, ses LED et son connecteur USB" loading="lazy" decoding="async"></div>
+            <figcaption class="mono">ma carte JRC, soudée en BUT 3</figcaption>
           </figure>
 
           <div class="profil__text">
-            <p class="lead" data-reveal>Actuellement en 3<sup>e</sup> année de BUT GEII (parcours ESE) à l’IUT de Bordeaux, je me forme au métier de <strong>technicien</strong> en électronique, en énergie et en automatisme. Mobile dans toute la France. En dehors de l’IUT, je m’intéresse aux nouvelles technologies et à la façon d’y appliquer l’IA&nbsp;: j’ai par exemple mis en place ma propre IA, <a href="#projet-linfan" data-open="linfan">Linfan</a>, qui tourne entièrement sur mon PC.</p>
+            <p class="lead" data-reveal>Actuellement en 3<sup>e</sup> année de BUT GEII (parcours ESE) à l’IUT de Bordeaux, je me forme au métier de <strong>technicien</strong> en électronique, en énergie et en automatisme. Mobile dans toute la France. En dehors de l’IUT, je m’intéresse aux nouvelles technologies et à la façon d’y appliquer l’IA.</p>
 
             <div class="stats">
               <div class="stat" data-reveal><span class="stat__v"><span data-count="19">19</span></span><span class="stat__l">projets techniques documentés</span></div>
@@ -153,6 +152,7 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
 
     <!-- Interlude : circuit qui se route au scroll -->
@@ -168,14 +168,19 @@
 
     <!-- (02) Projets — section sombre -->
     <section class="section projects" id="projets">
+      <div class="room" data-room="projets">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+            <header class="sh sh--light"><span class="sh__l">projets</span></header>
+            <h2 class="h-lg" data-split>Dix-neuf projets, du schéma au signal.</h2>
+            <p class="lead" data-reveal>Électronique et systèmes embarqués, automatisme, énergie : ce que j’ai conçu, mesuré et livré pendant mon BUT. Chaque carte du rack est un projet.</p>
+          </div>
+        </div>
+      </div>
       <div class="hscroll">
         <div class="hscroll__track">
-          <div class="hpanel">
-            <header class="sh sh--light"><span class="sh__l">projets</span><span class="sh__r">(02)</span><span class="sh__line"></span></header>
-            <h2 class="h-lg" data-split>Dix-neuf projets, du schéma au signal.</h2>
-            <p class="hpanel__p">Électronique et systèmes embarqués, automatisme et informatique industrielle, énergie et électrotechnique. Une sélection de ce que j’ai conçu, mesuré et livré pendant mon BUT. Cliquez sur un projet pour l’explorer.</p>
-            <p class="hpanel__hint mono"><span class="hpanel__arrow">→</span> faites défiler</p>
-          </div>
           <!-- cartes injectées par main.js -->
           <div class="hpanel hpanel--end">
             <p class="mono">et encore</p>
@@ -202,12 +207,21 @@
 
     <!-- (03) Univers : énergie, électronique, automatisme -->
     <section class="section domains" id="univers">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">univers</span><span class="sh__r">(03)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="univers">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">univers</span></header>
         <div class="split-head">
           <h2 class="h-lg" data-split>Trois univers, un technicien polyvalent.</h2>
-          <p class="lead" data-reveal>Énergie, électronique, automatisme : les trois grands domaines du génie électrique, tels que je les ai pratiqués en TP, en projet et en stage. Chaque vignette s’anime comme sur un banc ; cliquez dessus pour ouvrir le projet lié.</p>
+          <p class="lead" data-reveal>Énergie, électronique, automatisme : les trois grands domaines du génie électrique, tels que je les ai pratiqués en TP, en projet et en stage.</p>
         </div>
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <nav class="dom-toc" aria-label="Les trois univers" data-reveal></nav>
       </div>
 
@@ -269,34 +283,28 @@
         <div class="wrap"><div class="dom__banner"></div></div>
         <div class="wrap">
           <div class="dom__projects"></div>
-          <div class="db">
-            <div class="db__text">
-              <span class="badge-new mono">nouveau · BUT 3</span>
-              <h3 class="h-md" data-split>Bases de données : du SQL au script Python.</h3>
-              <p data-reveal>En TP, j’ai administré une base MariaDB sur un serveur Debian, retrouvé par ingénierie inverse le modèle de la base Northwind, écrit des requêtes avec jointures, agrégats et vues, puis développé un menu Python qui interroge la base.</p>
-              <a href="#projet-sql" class="pill" data-open="sql" data-magnetic=".2">
-                <span class="pill__icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></span>
-                <span data-roll>ouvrir le projet</span>
-              </a>
-            </div>
-            <div class="term" data-term>
-              <div class="term__bar"><i></i><i></i><i></i><span class="mono">but@debian — northwind</span><button type="button" class="term__replay mono">rejouer</button></div>
-              <div class="term__body mono" aria-label="Démonstration de requêtes SQL et d’un script Python sur la base Northwind"></div>
-            </div>
-          </div>
         </div>
       </article>
+      </div>
     </section>
 
     <!-- (04) Compétences -->
     <section class="section" id="competences">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">compétences</span><span class="sh__r">(04)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="competences">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">compétences</span></header>
         <div class="split-head">
           <h2 class="h-lg" data-split>Concevoir, vérifier, maintenir, implanter.</h2>
           <p class="lead" data-reveal>Les quatre compétences du BUT GEII, parcours ESE, et les projets qui les prouvent.</p>
         </div>
-
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <div class="offers">
           <article class="offer" data-spot>
             <div class="offer__top"><span class="circ"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg></span><span class="mono">C1</span></div>
@@ -342,29 +350,38 @@
         </div>
 
         <div class="skillgrid">
-          <div class="srow" data-reveal><span class="mono">(a)</span><h3>Conception électronique</h3><div class="tags"><span class="tag">Routage PCB</span><span class="tag">Perçage</span><span class="tag">Soudure</span><span class="tag">Câblage</span><span class="tag">Tests</span><span class="tag">Rapport technique</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(b)</span><h3>Programmation</h3><div class="tags"><span class="tag">C</span><span class="tag">C++</span><span class="tag">VHDL</span><span class="tag">Python</span><span class="tag">Assembleur</span><span class="tag">SQL</span><span class="tag">Ladder</span><span class="tag">Grafcet</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(c)</span><h3>CAO &amp; outils</h3><div class="tags"><span class="tag">KiCad</span><span class="tag">Quartus</span><span class="tag">Automgen</span><span class="tag">STM32CubeMX</span><span class="tag">GNU Radio</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(d)</span><h3>Simulation</h3><div class="tags"><span class="tag">PSIM</span><span class="tag">PSpice</span><span class="tag">LTspice</span><span class="tag">ModelSim</span><span class="tag">Atmel Studio</span><span class="tag">Proteus</span><span class="tag">Usimics</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(e)</span><h3>Mesure &amp; RF</h3><div class="tags"><span class="tag">VNA</span><span class="tag">Analyseur de spectre</span><span class="tag">Oscilloscope</span><span class="tag">Multimètre</span><span class="tag">Abaque de Smith</span><span class="tag">SDR</span><span class="tag">SCPI / pyvisa</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(f)</span><h3>Électrotechnique</h3><div class="tags"><span class="tag">Schémas électriques industriels</span><span class="tag">Armoires électriques</span><span class="tag">Départs moteurs asynchrones</span><span class="tag">Préhabilitation électrique</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(g)</span><h3>Bases de données</h3><div class="tags"><span class="tag">MySQL / MariaDB</span><span class="tag">phpMyAdmin</span><span class="tag">Jointures &amp; vues</span><span class="tag">mysql.connector</span><span class="tag">Linux / SSH</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(h)</span><h3>Gestion de projet</h3><div class="tags"><span class="tag">Cahier des charges</span><span class="tag">Gantt</span><span class="tag">PERT</span><span class="tag">Travail d’équipe</span></div></div>
-          <div class="srow" data-reveal><span class="mono">(i)</span><h3>Automatique</h3><div class="tags"><span class="tag">Identification de systèmes</span><span class="tag">Correcteurs P / PI</span><span class="tag">Bode &amp; Nichols</span><span class="tag">Matlab / Simulink</span><span class="tag">Commande numérique</span></div></div>
+          <div class="srow" data-reveal><h3>Conception électronique</h3><div class="tags"><span class="tag">Routage PCB</span><span class="tag">Perçage</span><span class="tag">Soudure</span><span class="tag">Câblage</span><span class="tag">Tests</span><span class="tag">Rapport technique</span></div></div>
+          <div class="srow" data-reveal><h3>Programmation</h3><div class="tags"><span class="tag">C</span><span class="tag">C++</span><span class="tag">VHDL</span><span class="tag">Python</span><span class="tag">Assembleur</span><span class="tag">SQL</span><span class="tag">Ladder</span><span class="tag">Grafcet</span></div></div>
+          <div class="srow" data-reveal><h3>CAO &amp; outils</h3><div class="tags"><span class="tag">KiCad</span><span class="tag">Quartus</span><span class="tag">Automgen</span><span class="tag">STM32CubeMX</span><span class="tag">GNU Radio</span></div></div>
+          <div class="srow" data-reveal><h3>Simulation</h3><div class="tags"><span class="tag">PSIM</span><span class="tag">PSpice</span><span class="tag">LTspice</span><span class="tag">ModelSim</span><span class="tag">Atmel Studio</span><span class="tag">Proteus</span><span class="tag">Usimics</span></div></div>
+          <div class="srow" data-reveal><h3>Mesure &amp; RF</h3><div class="tags"><span class="tag">VNA</span><span class="tag">Analyseur de spectre</span><span class="tag">Oscilloscope</span><span class="tag">Multimètre</span><span class="tag">Abaque de Smith</span><span class="tag">SDR</span><span class="tag">SCPI / pyvisa</span></div></div>
+          <div class="srow" data-reveal><h3>Électrotechnique</h3><div class="tags"><span class="tag">Schémas électriques industriels</span><span class="tag">Armoires électriques</span><span class="tag">Départs moteurs asynchrones</span><span class="tag">Préhabilitation électrique</span></div></div>
+          <div class="srow" data-reveal><h3>Bases de données</h3><div class="tags"><span class="tag">MySQL / MariaDB</span><span class="tag">phpMyAdmin</span><span class="tag">Jointures &amp; vues</span><span class="tag">mysql.connector</span><span class="tag">Linux / SSH</span></div></div>
+          <div class="srow" data-reveal><h3>Gestion de projet</h3><div class="tags"><span class="tag">Cahier des charges</span><span class="tag">Gantt</span><span class="tag">PERT</span><span class="tag">Travail d’équipe</span></div></div>
+          <div class="srow" data-reveal><h3>Automatique</h3><div class="tags"><span class="tag">Identification de systèmes</span><span class="tag">Correcteurs P / PI</span><span class="tag">Bode &amp; Nichols</span><span class="tag">Matlab / Simulink</span><span class="tag">Commande numérique</span></div></div>
         </div>
 
+      </div>
       </div>
     </section>
 
     <!-- (05) Certifications -->
     <section class="section certs" id="certifications">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">certifications</span><span class="sh__r">(05)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="certifications">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">certifications</span></header>
         <div class="split-head">
           <h2 class="h-lg" data-split>Licences &amp; certifications.</h2>
           <p class="lead" data-reveal>Des certifications officielles qui valident ce que je pratique : la radio, les langues et le numérique.</p>
         </div>
-
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <article class="cert-hero" data-reveal>
           <div class="cert-hero__text">
             <p class="mono cert-hero__kicker"><i></i>à l’honneur · licence radio</p>
@@ -385,12 +402,6 @@
               <a href="assets/pdf/certificat-radioamateur-anfr.pdf" class="ghost" download><span data-roll>télécharger le PDF</span></a>
               <a href="#projet-radio" class="cert-hero__link" data-open="radio" data-roll>projet antenne HB9CV →</a>
             </div>
-            <figure class="wf" aria-hidden="true">
-              <div class="wf__head mono"><span>SDR · cascade</span><span class="wf__f">144.000 MHz</span></div>
-              <canvas class="wf__spec"></canvas>
-              <canvas class="wf__fall"></canvas>
-              <div class="wf__scale mono"><span>143,5</span><span>144,0</span><span>144,5</span></div>
-            </figure>
           </div>
           <div class="cert-doc">
             <div class="cert-doc__tilt">
@@ -419,14 +430,23 @@
           </article>
         </div>
       </div>
+      </div>
     </section>
 
     <!-- (06) Parcours -->
     <section class="section" id="parcours">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">parcours</span><span class="sh__r">(06)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="parcours">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">parcours</span></header>
         <h2 class="h-lg" data-split>De Dakar à Bordeaux.</h2>
-
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <div class="tl-grid">
           <div class="tl">
             <h3 class="tl__title mono">formations</h3>
@@ -498,12 +518,17 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
 
     <!-- (07) Engagement -->
     <section class="section engage" id="engagement">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">engagement</span><span class="sh__r">(07)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="engagement">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">engagement</span></header>
         <div class="engage__head">
           <h2 class="h-lg" data-split>Du temps pour les autres.</h2>
           <div class="engage__intro">
@@ -515,7 +540,11 @@
             </dl>
           </div>
         </div>
-
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <div class="cop">
           <figure class="cop__it cop--team">
             <button type="button" class="cop__frame" data-cop="0" data-cursor="voir" aria-label="Agrandir la photo 1 sur 6">
@@ -566,13 +595,23 @@
           <li data-reveal><span class="mono">03</span><h3>Communication</h3><p>Organiser la communication de l’association pour faire connaître les distributions.</p></li>
         </ol>
       </div>
+      </div>
     </section>
 
     <!-- (08) Passions -->
     <section class="section univers mv" id="passions">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">passions</span><span class="sh__r">(08)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="passions">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">passions</span></header>
         <h2 class="h-lg" data-split>En dehors du labo.</h2>
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <svg class="mv-defs" aria-hidden="true" focusable="false"><defs>
 <pattern id="mv-dy" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle cx="6" cy="6" r="3.3" fill="#ffe600"/></pattern>
 <pattern id="mv-de" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><circle cx="5.5" cy="5.5" r="3.2" fill="#b8320d"/></pattern>
@@ -610,13 +649,17 @@
           </figure>
         </div>
       </div>
+      </div>
     </section>
 
     <!-- (09) CV -->
     <section class="section cvsec" id="cv">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">cv</span><span class="sh__r">(09)</span><span class="sh__line"></span></header>
-        <div class="cvsec__grid">
+      <div class="room" data-room="cv">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">cv</span></header>
           <div class="cvsec__text">
             <h2 class="h-lg" data-split>Le CV, en une page.</h2>
             <p class="lead" data-reveal>La version imprimable de ce portfolio : formations, projets de SAÉ, stage chez Exail et, nouveauté de BUT 3, les bases de données (SQL &amp; Python).</p>
@@ -628,12 +671,6 @@
               </a>
             </div>
           </div>
-          <div class="cvsec__sheet">
-            <div class="sheet-tilt">
-              <a class="sheet" href="cv.html" target="_blank" rel="noopener" data-cursor="ouvrir" aria-label="Ouvrir le CV dans un nouvel onglet">
-                <iframe src="cv.html" title="Aperçu du CV" loading="lazy" tabindex="-1"></iframe>
-              </a>
-            </div>
           </div>
         </div>
       </div>
@@ -641,9 +678,18 @@
 
     <!-- (10) Contact -->
     <section class="section contact" id="contact">
-      <div class="wrap">
-        <header class="sh"><span class="sh__l">contact</span><span class="sh__r">(10)</span><span class="sh__line"></span></header>
+      <div class="room" data-room="contact">
+        <div class="room__in">
+          <div class="room__view" aria-hidden="true"></div>
+          <div class="room__hots"></div>
+          <div class="wrap room__txt">
+        <header class="sh"><span class="sh__l">contact</span></header>
         <h2 class="contact__big" aria-label="Travaillons ensemble."><span class="contact__line">Travaillons</span><span class="contact__line">ensemble<span class="ember-dot">.</span></span></h2>
+          </div>
+        </div>
+      </div>
+      <div class="feuille">
+      <div class="wrap">
         <div class="contact__grid">
           <div>
             <p class="lead" data-reveal>Une question sur un projet en électronique, en énergie ou en automatisme ? Je suis mobile dans toute la France et disponible pour en parler.</p>
@@ -658,11 +704,11 @@
           </ul>
         </div>
       </div>
+      </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="footer__word" aria-hidden="true">(k)thiaw</div>
     <div class="wrap footer__row">
       <span>© 2026 Kouthieye Thiaw</span>
       <span class="footer__mid">Électronique, rigueur et innovation.</span>
