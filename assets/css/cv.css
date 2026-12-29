@@ -42,6 +42,10 @@ b { font-weight: 500; color: var(--ink); }
   overflow: hidden;
 }
 html.embed .page { margin: 0; }
+
+/* Le retour vers le site : à l'écran seulement, ni dans le PDF ni dans un cadre */
+.retour { display: none; }
+@media screen { html:not(.embed) .retour { display: flex; justify-content: space-between; gap: 20px; width: min(210mm, 100% - 32px); margin: 20px auto 0; font-size: 16px; } .retour a { padding: 8px 0; color: var(--ink); font-weight: 500; text-decoration: underline; text-decoration-color: var(--ember); text-decoration-thickness: 2px; text-underline-offset: 5px; } .retour a:focus-visible { outline: 2px solid var(--ember); outline-offset: 4px; } }
 @media screen { .page { zoom: var(--z, 1); } }
 @media print {
   html { background: none; }

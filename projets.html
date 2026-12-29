@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projets | Kouthieye Thiaw</title>
+  <meta name="description" content="Les dix-neuf projets de Kouthieye Thiaw en électronique, énergie et automatisme, plus six comptes rendus de travaux pratiques.">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://kouthieye-thiaw.github.io/projets.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Projets | Kouthieye Thiaw">
+  <meta property="og:description" content="Les dix-neuf projets de Kouthieye Thiaw en électronique, énergie et automatisme, plus six comptes rendus de travaux pratiques.">
+  <meta property="og:url" content="https://kouthieye-thiaw.github.io/projets.html">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/og-vogue-merry.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>addEventListener('unhandledrejection', function (e) { if (e.reason && /ViewTransition/.test(e.reason.message)) e.preventDefault(); }); // un fondu sauté par le navigateur n'est pas une erreur</script>
+  <link rel="stylesheet" href="assets/css/site.css?v=a30918d1">
+  <script type="module" src="assets/js/site.js?v=562e69c9"></script>
+</head>
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="tete">
+    <a class="tete__nom" href="accueil.html">Kouthieye Thiaw</a>
+    <nav class="tete__nav" aria-label="Pages du site">
+      <a href="projets.html" aria-current="page">Projets</a>
+      <a href="galerie.html">En images</a>
+      <a href="parcours.html">Parcours</a>
+      <a href="apropos.html">À propos</a>
+      <a href="cv.html">CV</a>
+    </nav>
+    <a class="bouton bouton--feu tete__visite" href="./">Visite 3D</a>
+  </header>
+  <main id="contenu">
+    <header class="bord entree">
+      <h1>Projets</h1>
+      <p class="chapo">Projets de BUT, stage, travaux pratiques et projet personnel. Chacun a sa page, avec les photos, les vidéos, les schémas et ce qui a coincé.</p>
+      <div class="filtres" role="group" aria-label="Filtrer par domaine">
+        <a href="#tous" data-filtre="" aria-current="true">Tous (19)</a>
+        <a href="#electronique" data-filtre="electronique">Électronique (15)</a>
+        <a href="#energie" data-filtre="energie">Énergie (4)</a>
+        <a href="#automatisme" data-filtre="automatisme">Automatisme (8)</a>
+      </div>
+      <div class="propos" data-propos="energie" hidden><p>Convertir, distribuer et commander l’énergie électrique : alimentations, machines, départs moteurs et schémas. Je simule en TP, je câble sur banc et je mesure, jusqu’aux alimentations bas bruit sur secteur 230 V que j’ai produites en stage.</p><p class="propos__outils">Conversion AC/DC et DC/DC, Hacheurs et onduleurs (MLI), Machines synchrones et asynchrones, Départs moteurs, Schémas électriques, QElectroTech, Régimes de neutre, Préhabilitation électrique, Matlab / Simulink, ISIS.</p></div>
+      <div class="propos" data-propos="electronique" hidden><p>Concevoir, fabriquer et programmer des cartes : du schéma KiCad à la carte gravée et testée, du microcontrôleur au bras robotisé, jusqu’aux mesures RF au VNA.</p><p class="propos__outils">KiCad, routage et fabrication, STM32, Arduino, C, Raspberry Pi, C, Linux, FPGA, VHDL, RF, VNA, antennes, SDR, Oscilloscope, analyseur de spectre, Liaisons série, SPI.</p></div>
+      <div class="propos" data-propos="automatisme" hidden><p>Faire fonctionner des machines : programme automate en Ladder, Grafcet, réseau Modbus, régulation et scripts de mesure, du cahier des charges jusqu’à la ligne qui tourne.</p><p class="propos__outils">CODESYS, Ladder, ST, Grafcet, Modbus TCP, Factory I/O, Automgen, Régulation P / PI, Matlab, Simulink, Python, pyvisa, SQL, Diagnostic et maintenance.</p></div>
+    </header>
+    <section class="bord" aria-label="Liste des projets">
+      <div class="cartes" data-cartes aria-live="polite">
+        <a class="carte" href="projets/tri.html" data-domaines="automatisme energie">
+          <span class="mat mat--automatisme"><img style="view-transition-name:p-tri" src="assets/img/tri-1-sm.webp" srcset="assets/img/tri-1-sm.webp 900w, assets/img/tri-1.webp 1800w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="594" alt="Scène Factory I/O « Sorting by Weight » : tapis d’entrée, balance, trieur au croisement et trois tapis de sortie" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Ligne de tri par poids</span>
+          <span class="carte__dit">Une ligne qui pèse des cartons et les trie en trois classes : programme Ladder structuré en Grafcet, liaison Modbus TCP avec la simulation et schéma électrique complet.</span>
+        </a>
+        <a class="carte" href="projets/jrc.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-jrc;object-position:50% 66%" src="assets/img/jrc-6-sm.webp" srcset="assets/img/jrc-6-sm.webp 678w, assets/img/jrc-6.webp 1054w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="678" height="900" alt="La carte Module Joueur fabriquée, avec ses quatre boutons de couleur, branchée en USB" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Module Joueur JRC</span>
+          <span class="carte__dit">Une carte 80 × 80 mm à 4 boutons, 4 LED RGB et un buzzer, pilotée par le PC en USB : du cahier des charges à la carte testée, chronomètre à la milliseconde.</span>
+        </a>
+        <a class="carte" href="projets/exail.html" data-domaines="energie electronique">
+          <span class="mat mat--energie"><img style="view-transition-name:p-exail" src="assets/img/exail-1-sm.webp" srcset="assets/img/exail-1-sm.webp 900w, assets/img/exail-1.webp 1800w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="678" alt="Baie électronique Exail réalisée pendant le stage" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Stage chez Exail Quantum Systems</span>
+          <span class="carte__dit">Sept alimentations bas bruit « Bornus » produites et un synthétiseur de fréquence AOM à base de DDS intégré, testé et livré.</span>
+        </a>
+        <a class="carte" href="projets/sql.html" data-domaines="automatisme">
+          <span class="mat mat--automatisme mat--dessin"><img style="view-transition-name:p-sql" src="assets/img/sql.svg" width="1200" height="900" alt="Schéma relationnel de la base Northwind" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Base de données Northwind</span>
+          <span class="carte__dit">Administrer une base MySQL, écrire requêtes et vues, puis les exploiter dans un script Python.</span>
+        </a>
+        <a class="carte" href="projets/radio.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-radio" src="assets/img/radio-1-sm.webp" srcset="assets/img/radio-1-sm.webp 900w, assets/img/radio-1.webp 1800w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="678" alt="Antenne HB9CV 144 MHz posée sur une table, tablette SDR au premier plan" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Antenne HB9CV et radiogoniométrie</span>
+          <span class="carte__dit">Une antenne directionnelle accordée à 144 MHz pour une chasse au renard sur le campus.</span>
+        </a>
+        <a class="carte" href="projets/modulation.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-modulation" src="assets/img/mod-1-sm.webp" srcset="assets/img/mod-1-sm.webp 900w, assets/img/mod-1.webp 1800w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="678" alt="Oscilloscope Keysight : signal modulant en vert et signal modulé en amplitude en jaune" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Modulation d’amplitude</span>
+          <span class="carte__dit">Moduler une porteuse, lire son enveloppe à l’oscilloscope puis ses raies latérales en FFT.</span>
+        </a>
+        <a class="carte" href="projets/vna.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-vna" src="assets/img/vna-1-sm.webp" srcset="assets/img/vna-1-sm.webp 678w, assets/img/vna-1.webp 1355w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="678" height="900" alt="Diviseur de Wilkinson en technologie microruban dans son boîtier" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Datasheet d’un diviseur de Wilkinson</span>
+          <span class="carte__dit">Caractériser au VNA un composant RF inconnu, puis en rédiger la datasheet.</span>
+        </a>
+        <a class="carte" href="projets/coffre.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-coffre" src="assets/img/coffre-1-sm.webp" srcset="assets/img/coffre-1-sm.webp 900w, assets/img/coffre-1.webp 1800w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="678" alt="Coffre-fort de laboratoire ouvert à côté d’une HackRF One" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Coffre-fort, analyse et rejeu de signal</span>
+          <span class="carte__dit">Intercepter, démoduler et reconstituer la trame d’une clé électronique.</span>
+        </a>
+        <a class="carte" href="projets/geo.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-geo" src="assets/img/geo-1-sm.webp" srcset="assets/img/geo-1-sm.webp 678w, assets/img/geo-1.webp 1355w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="678" height="900" alt="Deux cartes électroniques séparées par un mètre ruban" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Géolocalisation entre cartes</span>
+          <span class="carte__dit">Une communication client / serveur entre cartes pour mesurer la distance qui les sépare.</span>
+        </a>
+        <a class="carte" href="projets/drone.html" data-domaines="automatisme electronique">
+          <span class="mat mat--automatisme mat--dessin"><img style="view-transition-name:p-drone" src="assets/img/drone.svg" width="1200" height="900" alt="Schéma du drone, de sa réponse indicielle et de sa boucle PID" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Drone Parrot, modélisation et PID</span>
+          <span class="carte__dit">Identifier la dynamique d’un drone, régler ses correcteurs PID et le piloter via son jumeau numérique.</span>
+        </a>
+        <a class="carte" href="projets/identif.html" data-domaines="automatisme energie">
+          <span class="mat mat--automatisme"><img style="view-transition-name:p-identif" src="assets/img/identif-1-sm.webp" srcset="assets/img/identif-1-sm.webp 852w, assets/img/identif-1.webp 852w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="852" height="592" alt="Banc du moteur à courant continu : moteur, génératrice tachymétrique et carte de commande" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Identification d’un moteur et d’un système thermique</span>
+          <span class="carte__dit">Passer du système réel à son modèle : un système thermique et un moteur à courant continu identifiés au premier ordre.</span>
+        </a>
+        <a class="carte" href="projets/regul.html" data-domaines="automatisme electronique">
+          <span class="mat mat--automatisme mat--dessin mat--entier"><img style="view-transition-name:p-regul" src="assets/img/regul-3-sm.webp" srcset="assets/img/regul-3-sm.webp 900w, assets/img/regul-3.webp 1310w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="599" alt="Relevé de vitesse du moteur et de sa commande sur l’interface de la carte STM32" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Régulation P et PI d’un moteur</span>
+          <span class="carte__dit">Dimensionner un correcteur sous Matlab, le coder en C sur STM32 et annuler l’erreur statique grâce à l’action intégrale.</span>
+        </a>
+        <a class="carte" href="projets/banc.html" data-domaines="automatisme electronique">
+          <span class="mat mat--automatisme"><img style="view-transition-name:p-banc" src="assets/img/banc-1-sm.webp" srcset="assets/img/banc-1-sm.webp 900w, assets/img/banc-1.webp 946w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="672" alt="Banc de mesure : générateur Siglent, multimètre Keysight et montage de la diode sur sa platine" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Banc de mesure automatisé en Python</span>
+          <span class="carte__dit">Piloter un générateur et un multimètre en Python pour tracer seul la caractéristique I = f(U) d’une diode.</span>
+        </a>
+        <a class="carte" href="projets/sumo.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-sumo" src="assets/img/sumo-2-sm.webp" srcset="assets/img/sumo-2-sm.webp 675w, assets/img/sumo-2.webp 1350w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="675" height="900" alt="Prototype du robot sumo branché sur sa platine d’essai" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Robot sumo autonome</span>
+          <span class="carte__dit">Concevoir de zéro un robot de combat à partir d’un cahier des charges.</span>
+        </a>
+        <a class="carte" href="projets/stm32.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-stm32" src="assets/img/stm32-1-sm.webp" srcset="assets/img/stm32-1-sm.webp 900w, assets/img/stm32-1.webp 910w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="578" alt="Carte STM32 reliée à un smartphone qui enregistre le signal sonore" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Traitement du son sur STM32</span>
+          <span class="carte__dit">Une chaîne audio temps réel en C sur STM32F4 : échantillonnage à 44,1 kHz, volume, écho et notes de musique, sous interruptions et DMA.</span>
+        </a>
+        <a class="carte" href="projets/rpi.html" data-domaines="electronique automatisme">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-rpi" src="assets/img/rpi-1-sm.webp" srcset="assets/img/rpi-1-sm.webp 900w, assets/img/rpi-1.webp 1452w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="669" alt="Le bras robotisé à trois axes sur son socle, et son électroaimant en bout de bras" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Bras robotisé sur Raspberry Pi</span>
+          <span class="carte__dit">Une application en C sur Raspberry Pi qui reçoit des ordres par liaison série et commande les servomoteurs et l’électroaimant d’un bras à trois axes.</span>
+        </a>
+        <a class="carte" href="projets/carte.html" data-domaines="electronique">
+          <span class="mat mat--electronique"><img style="view-transition-name:p-carte" src="assets/img/carte-1-sm.webp" srcset="assets/img/carte-1-sm.webp 900w, assets/img/carte-1.webp 1226w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="900" height="621" alt="Routage KiCad de la carte de signalisation" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Carte de signalisation pour robot</span>
+          <span class="carte__dit">De la schématique à la carte gravée, soudée et testée : mon premier PCB.</span>
+        </a>
+        <a class="carte" href="projets/fpga.html" data-domaines="electronique">
+          <span class="mat mat--electronique mat--dessin"><img style="view-transition-name:p-fpga" src="assets/img/fpga.svg" width="1200" height="900" alt="Chronogramme et blocs logiques d’un circuit VHDL" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Circuit logique sur FPGA</span>
+          <span class="carte__dit">Décrire, simuler et déployer un circuit logique sur un FPGA Altera.</span>
+        </a>
+        <a class="carte" href="projets/auto.html" data-domaines="energie automatisme">
+          <span class="mat mat--energie"><img style="view-transition-name:p-auto" src="assets/img/auto-1-sm.webp" srcset="assets/img/auto-1-sm.webp 675w, assets/img/auto-1.webp 1350w" sizes="(max-width: 640px) 100vw, (max-width: 1080px) 50vw, 33vw" width="675" height="900" alt="Platine de câblage électrique en régime IT" loading="lazy" decoding="async"></span>
+          <span class="carte__nom">Automatisme et armoires électriques</span>
+          <span class="carte__dit">Grafcet, câblage d’armoires et départs moteurs asynchrones.</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="bord bloc" id="comptes-rendus">
+      <div class="titre"><h2>Comptes rendus de travaux pratiques</h2></div>
+      <ul class="rendus">
+        <li data-domaines="energie"><h3><a href="https://drive.google.com/file/d/1ulVCNVOhKR60oLZRExytfKoYwt3iYikv/view" target="_blank" rel="noopener">TP1, machine synchrone en alternateur</a></h3><p class="rendus__quand">7 octobre 2025, ISIS</p><p>Simulation d’une machine synchrone monophasée à excitation indépendante, utilisée en alternateur pour une application de type hydrolienne. À vide, 120 V efficaces à 50 Hz pour 1500 tr/min : la machine est tétrapolaire. Puis essais en court-circuit et en charge.</p><p>Ce que j’en retiens : identifier une machine par ses essais : constante E = K·Ie, impédance synchrone, comportement en charge.</p></li>
+        <li data-domaines="energie"><h3><a href="https://drive.google.com/file/d/1xVIweNoQdM5_pA3YYyNaH8KhgMkUFdHJ/view" target="_blank" rel="noopener">TP2, machine asynchrone triphasée</a></h3><p class="rendus__quand">14 octobre 2025, Matlab / Simulink</p><p>Démarrage, fonctionnement en charge et alimentation par un onduleur de tension MLI. À U/f constant (400 V à 50 Hz, 320 V à 40 Hz, 240 V à 30 Hz), le couple maximum reste à 81,05 N·m.</p><p>Ce que j’en retiens : pourquoi la commande U/f garde le couple maximum constant, et comment un onduleur MLI fabrique de l’alternatif à partir du continu.</p></li>
+        <li data-domaines="energie"><h3><a href="https://drive.google.com/file/d/1p5IuVJ2q_yCyACFfDBKKX1IKhnqcy9V3/view" target="_blank" rel="noopener">TP3, hacheur série</a></h3><p class="rendus__quand">21 octobre 2025, ISIS (Proteus)</p><p>Hacheur abaisseur sur charge résistive : la tension moyenne suit le rapport cyclique, un condensateur réduit l’ondulation, et la charge fait passer de la conduction continue à la conduction discontinue (régime critique vers 40 Ω).</p><p>Ce que j’en retiens : le comportement réel d’un convertisseur DC/DC : rôle du rapport cyclique, du filtrage et de la charge.</p></li>
+        <li data-domaines="electronique"><h3><a href="https://drive.google.com/file/d/1h6_qheif3mEM6mqWYxK-5iC8rhYxPU5z/view" target="_blank" rel="noopener">Traitement du signal audio sur STM32</a></h3><p class="rendus__quand">26 novembre 2025, STM32F4, C</p><p>Chaîne audio temps réel : échantillonnage à 44,1 kHz par timer et DMA, volume, écho et notes de musique générées au DAC.</p><p>Ce que j’en retiens : séparer le temps réel (interruptions) de l’interface (boucle principale) pour que le son ne craque pas.</p></li>
+        <li data-domaines="electronique"><h3><a href="https://drive.google.com/file/d/1piVdvsl0gVwcMKb_jBekLRYEAPoDCJjY/view" target="_blank" rel="noopener">Contrôle d’un bras robotisé sur Raspberry Pi</a></h3><p class="rendus__quand">26 novembre 2025, Raspberry Pi, C</p><p>Application en C : liaison série à 19200 bauds en mode brut, trames de 4 octets, consignes converties en impulsions de 1000 à 2000 µs pour les servomoteurs.</p><p>Ce que j’en retiens : une lecture bloquante de trames complètes évite les mouvements erratiques ; pigpio impose les droits root.</p></li>
+        <li data-domaines="automatisme"><h3><a href="https://drive.google.com/file/d/18cCFxbRWnSw6YQ3KojtMv1yTNzLf9hu7/view" target="_blank" rel="noopener">TP de maintenance, diagnostic</a></h3><p class="rendus__quand">15 octobre 2025, Matlab / Simulink</p><p>Localiser la porte défaillante parmi les 26 portes NAND d’un additionneur 2 bits, en testant du niveau le plus haut au plus bas : la porte NAND124 était collée à 0. Après remplacement, la sortie redevient identique à la référence.</p><p>Ce que j’en retiens : une démarche de diagnostic hiérarchique, qui réduit le nombre de tests.</p></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="pied" id="contact">
+    <div class="bord pied__in">
+      <div>
+        <h2>Une question sur un projet&nbsp;? Écrivez-moi.</h2>
+        <p>Je suis à Bordeaux, mobile dans toute la France.</p>
+        <p class="pied__mail"><a href="mailto:thiawkouthieye@gmail.com">thiawkouthieye@gmail.com</a> <button type="button" class="bouton bouton--clair" data-copie="thiawkouthieye@gmail.com">Copier l’adresse</button></p>
+      </div>
+      <ul class="pied__liens">
+        <li><a href="tel:+33745355813">+33 7 45 35 58 13</a></li>
+        <li><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="Kouthieye_Thiaw_CV.pdf" download>CV en PDF</a></li>
+      </ul>
+      <nav class="pied__nav" aria-label="Pages du site, en bas">
+        <a href="accueil.html">Accueil</a>
+        <a href="projets.html">Projets</a>
+        <a href="galerie.html">En images</a>
+        <a href="parcours.html">Parcours</a>
+        <a href="apropos.html">À propos</a>
+        <a href="cv.html">CV</a>
+        <a href="./">Visite 3D</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

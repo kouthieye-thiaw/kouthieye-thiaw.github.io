@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modulation d’amplitude | Kouthieye Thiaw</title>
+  <meta name="description" content="Moduler une porteuse, lire son enveloppe à l’oscilloscope puis ses raies latérales en FFT.">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://kouthieye-thiaw.github.io/projets/modulation.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Modulation d’amplitude | Kouthieye Thiaw">
+  <meta property="og:description" content="Moduler une porteuse, lire son enveloppe à l’oscilloscope puis ses raies latérales en FFT.">
+  <meta property="og:url" content="https://kouthieye-thiaw.github.io/projets/modulation.html">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/mod-1.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
+  <link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>addEventListener('unhandledrejection', function (e) { if (e.reason && /ViewTransition/.test(e.reason.message)) e.preventDefault(); }); // un fondu sauté par le navigateur n'est pas une erreur</script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=a30918d1">
+  <script type="module" src="../assets/js/site.js?v=562e69c9"></script>
+</head>
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="tete">
+    <a class="tete__nom" href="../accueil.html">Kouthieye Thiaw</a>
+    <nav class="tete__nav" aria-label="Pages du site">
+      <a href="../projets.html" aria-current="page">Projets</a>
+      <a href="../galerie.html">En images</a>
+      <a href="../parcours.html">Parcours</a>
+      <a href="../apropos.html">À propos</a>
+      <a href="../cv.html">CV</a>
+    </nav>
+    <a class="bouton bouton--feu tete__visite" href="../">Visite 3D</a>
+  </header>
+  <main id="contenu" class="projet" data-projet="modulation" data-titre="Modulation d’amplitude">
+    <header class="une une--electronique">
+      <div class="bord une__in">
+        <div class="une__dit">
+          <a class="lien une__retour" href="../projets.html" data-hors-visite>Tous les projets</a>
+          <h1 id="titre-projet">Modulation d’amplitude</h1>
+          <p class="chapo">Moduler une porteuse, lire son enveloppe à l’oscilloscope puis ses raies latérales en FFT.</p>
+          <dl class="fiche">
+            <div><dt>Cadre</dt><dd>TP, IUT de Bordeaux</dd></div>
+            <div><dt>Période</dt><dd>Mars 2026</dd></div>
+            <div><dt>Mon rôle</dt><dd>Travaux pratiques</dd></div>
+          </dl>
+        </div>
+        <figure class="une__img">
+          <button type="button" data-vue="../assets/img/mod-1.webp" data-l="1800" data-h="1355" data-nom="mod-1" data-cap="L’enveloppe, à l’oscilloscope" aria-label="Agrandir : Oscilloscope Keysight : signal modulant en vert et signal modulé en amplitude en jaune"><img style="view-transition-name:p-modulation" src="../assets/img/mod-1-sm.webp" srcset="../assets/img/mod-1-sm.webp 900w, ../assets/img/mod-1.webp 1800w" sizes="(max-width: 900px) 100vw, 55vw" width="900" height="678" alt="Oscilloscope Keysight : signal modulant en vert et signal modulé en amplitude en jaune" fetchpriority="high" decoding="async"></button>
+        </figure>
+      </div>
+    </header>
+
+    <section class="bord bloc recit">
+      <div class="recit__col">
+        <h2>Le projet</h2>
+        <p>En TP, j’ai réalisé et caractérisé une modulation d’amplitude : un signal modulant basse fréquence fait varier l’amplitude d’une porteuse. Le but est de relier ce que l’on voit dans le domaine temporel, l’enveloppe, à ce que l’on mesure dans le domaine fréquentiel, la porteuse entourée de ses raies latérales.</p>
+        <ul class="mesures">
+            <li><b>3</b> raies dans le spectre : la porteuse et ses deux bandes latérales</li>
+        </ul>
+      </div>
+      <div class="recit__col">
+        <h2>Ce que j’ai fait</h2>
+        <ul class="faits">
+          <li>Générer la porteuse et le signal modulant au générateur de fonctions (GBF)</li>
+          <li>Câbler le modulateur sur plaque d’essai, alimenté par les alimentations de laboratoire</li>
+          <li>Afficher à l’oscilloscope le signal modulant et le signal modulé : l’enveloppe reproduit le message</li>
+          <li>Mesurer l’enveloppe aux curseurs pour évaluer le taux de modulation</li>
+          <li>Passer en FFT sur l’oscilloscope : repérer la porteuse et les raies latérales à fc ± fm, puis suivre leur écart quand fm varie</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bord bloc">
+      <div class="titre"><h2>En vidéo</h2></div>
+      <div class="films films--2">
+        <figure class="film film--debout">
+          <div class="film__cadre" data-film><video src="../assets/video/mod-banc.mp4" poster="../assets/video/mod-banc-poster.webp" controls playsinline preload="none" data-nom="mod-banc" data-cap="Le banc : GBF, alimentations et oscilloscope" aria-label="Le banc : GBF, alimentations et oscilloscope"></video><span class="lire" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span></div>
+          <figcaption>Le banc : GBF, alimentations et oscilloscope</figcaption>
+        </figure>
+        <figure class="film film--debout">
+          <div class="film__cadre" data-film><video src="../assets/video/mod-fft.mp4" poster="../assets/video/mod-fft-poster.webp" controls playsinline preload="none" data-nom="mod-fft" data-cap="Le spectre : porteuse et raies latérales" aria-label="Le spectre : porteuse et raies latérales"></video><span class="lire" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span></div>
+          <figcaption>Le spectre : porteuse et raies latérales</figcaption>
+        </figure>
+        <p class="films__note">Filmé en TP le 6 mars 2026 : réglage des signaux au GBF, puis lecture du spectre en FFT, où les raies latérales s’écartent de la porteuse quand la fréquence du signal modulant augmente.</p>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-galerie>
+      <div class="titre"><h2>Photo</h2></div>
+      <div class="rangees" style="--haut:360px">
+        <figure class="vue vue--large" style="--k:1.328">
+          <button type="button" data-vue="../assets/img/mod-2.webp" data-l="1800" data-h="1355" data-nom="mod-2" data-cap="Le montage et son banc" aria-label="Agrandir : Le montage et son banc"><img src="../assets/img/mod-2-sm.webp" srcset="../assets/img/mod-2-sm.webp 900w, ../assets/img/mod-2.webp 1800w" sizes="(max-width: 640px) 100vw, 36vw" width="900" height="678" alt="" loading="lazy" decoding="async"></button>
+          <figcaption>Le montage et son banc</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="bord bloc outils">
+      <div>
+        <h2>Outils et savoir-faire</h2>
+        <p>Oscilloscope Keysight DSOX1202A, GBF, Alimentations de laboratoire, Multimètre, Modulation d’amplitude, Analyse spectrale (FFT), Mesure à l’oscilloscope, Montage sur plaque d’essai.</p>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-hors-visite>
+      <a class="appel" href="../?escale=modulation">
+        <span>Ce projet est aussi à bord du Vogue Merry, ma visite en 3D. Le robot vous y dépose, le narrateur le raconte.</span>
+        <span class="bouton bouton--feu">Voir ce projet en 3D</span>
+      </a>
+    </section>
+
+    <nav class="bord voisins" aria-label="Autres projets" data-hors-visite>
+      <a href="radio.html"><span class="mat mat--electronique"><img src="../assets/img/radio-1-sm.webp" srcset="../assets/img/radio-1-sm.webp 900w, ../assets/img/radio-1.webp 1800w" sizes="200px" width="900" height="678" alt="" loading="lazy" decoding="async"></span><span><small>Projet précédent</small>Antenne HB9CV et radiogoniométrie</span></a>
+      <a href="vna.html"><span class="mat mat--electronique"><img src="../assets/img/vna-1-sm.webp" srcset="../assets/img/vna-1-sm.webp 678w, ../assets/img/vna-1.webp 1355w" sizes="200px" width="678" height="900" alt="" loading="lazy" decoding="async"></span><span><small>Projet suivant</small>Datasheet d’un diviseur de Wilkinson</span></a>
+    </nav>
+  </main>
+  <footer class="pied" id="contact">
+    <div class="bord pied__in">
+      <div>
+        <h2>Une question sur un projet&nbsp;? Écrivez-moi.</h2>
+        <p>Je suis à Bordeaux, mobile dans toute la France.</p>
+        <p class="pied__mail"><a href="mailto:thiawkouthieye@gmail.com">thiawkouthieye@gmail.com</a> <button type="button" class="bouton bouton--clair" data-copie="thiawkouthieye@gmail.com">Copier l’adresse</button></p>
+      </div>
+      <ul class="pied__liens">
+        <li><a href="tel:+33745355813">+33 7 45 35 58 13</a></li>
+        <li><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="../Kouthieye_Thiaw_CV.pdf" download>CV en PDF</a></li>
+      </ul>
+      <nav class="pied__nav" aria-label="Pages du site, en bas">
+        <a href="../accueil.html">Accueil</a>
+        <a href="../projets.html">Projets</a>
+        <a href="../galerie.html">En images</a>
+        <a href="../parcours.html">Parcours</a>
+        <a href="../apropos.html">À propos</a>
+        <a href="../cv.html">CV</a>
+        <a href="../">Visite 3D</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

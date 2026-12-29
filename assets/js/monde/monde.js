@@ -48,8 +48,8 @@ function balayage(c) {
   d(); return { avance(v) { p = Math.max(p, v); }, fin() { p = 1; fin ||= .001; }, stop() { vie = false; cancelAnimationFrame(raf); } };
 }
 
-/* o : { hote, calme, dossier(id), lire(ancre) } */
-export async function ouvrir({ hote, calme, dossier, lire, fin = new AbortController() }) {
+/* o : { hote, calme, dossier(id), lire(ancre), escale le projet où commencer } */
+export async function ouvrir({ hote, calme, dossier, lire, escale, fin = new AbortController() }) {
   const $ = s => hote.querySelector(s), vue = $('.m-vue'), porte = $('.m-porte'), feu = $('.m-feu'), FEU = feu.innerHTML, bson = $('.m-porte__son'), signal = fin.signal;
   const memo = garde.lis('kt-monde') || { vus: [] }, son = new Son(garde.lis('kt-muet') || false), bal = balayage($('.m-porte__ligne'));
   const muet = b => { son.muet(b); garde.ecris('kt-muet', b); bson.setAttribute('aria-pressed', b); bson.textContent = b ? 'Remettre le son' : 'Couper le son'; }; muet(son.muetv); bson.addEventListener('click', () => muet(!son.muetv), { signal });
@@ -362,17 +362,17 @@ export async function ouvrir({ hote, calme, dossier, lire, fin = new AbortContro
   });
   // la voile de la fin n'est pas pressée : derrière la porte si l'on s'y attarde, sinon pendant la visite, un programme à la fois, quand l'image est au repos
   const moment = () => new Promise(r => { const va = () => { if (ferme || mode === 'porte' || mode === 'fin' || (mode === 'visite' && poste && repos > 2.5)) r(); else setTimeout(va, 400); }; mode === 'porte' ? va() : setTimeout(va, 1500); }); prete.then(() => epi.preparer(moment)).catch(plainte);
-  const revient = memo.vus && memo.vus.length > 1; if (!veut) { feu.innerHTML = revient ? 'Reprendre la visite' : FEU; if (feu2) feu2.hidden = !!revient; } if (revient) bref = !!memo.bref; noir(1, 1.6);
+  const revient = memo.vus && memo.vus.length > 1, but = escale && L.find(l => l.p === escale) || null; if (!veut && !but) { feu.innerHTML = revient ? 'Reprendre la visite' : FEU; if (feu2) feu2.hidden = !!revient; } if (revient) bref = !!memo.bref; noir(1, 1.6);
 
   let sauteIntro = () => {}, conduite = []; const commencer = async () => {
     porte.classList.add('est-partie'); setTimeout(() => { porte.hidden = true; }, 700); vue.tabIndex = 0; vue.focus({ preventScroll: true }); mode = 'intro'; son.prechauffe('n-allume', 'n-taille', 'n-robot', 'n-depart', 'n-scope'); conduite = matchMedia('(pointer: coarse)').matches ? ['Glissez pour rouler', 'touchez un objet pour y aller'] : [...await touches(), 'pour rouler', '[Maj', 'pour accélérer', 'ou cliquez sur un objet']; let j = true; const T = temps;
     const libre = court => { if (!j) return; j = false; e.appoint = null; tab.passer.hidden = true; hote.classList.add('m-visite'); mode = 'visite'; imposee = null; suiv.caler(rob); passer(court ? 1.4 : 2.6); boutons(); sc.va('veille'); };
     // la première fois, le narrateur emmène le visiteur ; une touche de conduite, et il lui rend la barre
     const conte = dit => { if (dit) son.dire(dit, { vite: true }); suivre(true); tab.aide(matchMedia('(pointer: coarse)').matches ? ['Laissez-vous conduire', 'ou glissez pour prendre la barre'] : ['Laissez-vous conduire, ou', ...conduite.slice(0, 4), 'pour prendre la barre', '[P', 'arrêt suivant']); T.apres(11, () => { if (guideOn) tab.aide(null); }); };
-    sauteIntro = () => { if (!j || revient) return; son.taire(); oublier(); if (hNom !== 'lampe') { e.U.uEcranI.value = 1; heure('lampe', .8, accroche); } inter(1); L.par.scope.on || allumer(L.par.scope, true); libre(true); conte('n-depart'); };
+    sauteIntro = () => { if (!j || revient || but) return; son.taire(); oublier(); if (hNom !== 'lampe') { e.U.uEcranI.value = 1; heure('lampe', .8, accroche); } inter(1); L.par.scope.on || allumer(L.par.scope, true); libre(true); conte('n-depart'); };
     // le bouton rouge, à l'avant de l'appareil
     const inter = k => { e.bouge('interrupteur', 0, 0, -.32 * k); e.led('scope', .5 + .5 * k); }; T.anim(.16, inter); son.interrupteur(); await T.attendre(.28); if (!j) return; son.tension(); sc.va('allume'); T.anim(1.2, k => { e.U.uEcranI.value = k; }); heure('ecran', 1.3);
-    if (revient) { memo.vus.forEach(id => L.par[id] && allumer(L.par[id], true)); if (memo.jour) { jour = finie = true; } rob.poser(memo.x, memo.y, memo.cap); if (memo.haut) { rob.haut = true; rob.z = ter.lh; } for (const k in E) if (k !== 'scope') E[k].acc = 1; await T.attendre(.9); heure(memo.jour ? 'aube' : 'lampe', 1.3, memo.jour ? doux : accroche); libre(); tab.progres(vus); if (memo.jour) { son.plein = true; T.apres(1.5, () => epi.montrer()); } if (memo.recit && !memo.jour) conte(); else if (roule0 < 34) tab.aide(conduite); return; }
+    if (revient || but) { memo.vus.forEach(id => L.par[id] && allumer(L.par[id], true)); if (memo.jour) { jour = finie = true; } if (revient) { rob.poser(memo.x, memo.y, memo.cap); if (memo.haut) { rob.haut = true; rob.z = ter.lh; } } else L.par.scope.on || allumer(L.par.scope, true); for (const k in E) if (k !== 'scope') E[k].acc = 1; await T.attendre(.9); heure(memo.jour ? 'aube' : 'lampe', 1.3, memo.jour ? doux : accroche); libre(!!but); tab.progres(vus); if (memo.jour) { son.plein = true; T.apres(1.5, () => epi.montrer()); } if (but) { await sauter(but); tab.aide(conduite); } else if (memo.recit && !memo.jour) conte(); else if (roule0 < 34) tab.aide(conduite); return; }
     // premier plan : l'éclairage vient d'en haut, sinon la bobine d'étain projette son ombre sur l'appareil. L'appareil écrit le nom pendant que la voix le dit
     e.appoint = [[-15, -4, 24], [-16.4, 40, 9]]; tab.passer.hidden = false; const ok = () => j; imposee = { p: [-15.6, 6, 12.4], t: [-16.4, 40, 11.9], fov: 34, ouv: .4 }; passer(1.5); await T.attendre(.7); if (!ok()) return; sc.va('signature'); await T.attendre(.5); if (!ok()) return; await son.dire('n-allume', { vite: true }); if (!ok()) return;
     // la lampe s'allume, on découvre la table, et les deux bras sortent déjà quelques projets

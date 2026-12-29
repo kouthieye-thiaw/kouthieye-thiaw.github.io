@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ligne de tri par poids | Kouthieye Thiaw</title>
+  <meta name="description" content="Une ligne qui pèse des cartons et les trie en trois classes : programme Ladder structuré en Grafcet, liaison Modbus TCP avec la simulation et schéma électrique complet.">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://kouthieye-thiaw.github.io/projets/tri.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Ligne de tri par poids | Kouthieye Thiaw">
+  <meta property="og:description" content="Une ligne qui pèse des cartons et les trie en trois classes : programme Ladder structuré en Grafcet, liaison Modbus TCP avec la simulation et schéma électrique complet.">
+  <meta property="og:url" content="https://kouthieye-thiaw.github.io/projets/tri.html">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/tri-1.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
+  <link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>addEventListener('unhandledrejection', function (e) { if (e.reason && /ViewTransition/.test(e.reason.message)) e.preventDefault(); }); // un fondu sauté par le navigateur n'est pas une erreur</script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=a30918d1">
+  <script type="module" src="../assets/js/site.js?v=562e69c9"></script>
+</head>
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="tete">
+    <a class="tete__nom" href="../accueil.html">Kouthieye Thiaw</a>
+    <nav class="tete__nav" aria-label="Pages du site">
+      <a href="../projets.html" aria-current="page">Projets</a>
+      <a href="../galerie.html">En images</a>
+      <a href="../parcours.html">Parcours</a>
+      <a href="../apropos.html">À propos</a>
+      <a href="../cv.html">CV</a>
+    </nav>
+    <a class="bouton bouton--feu tete__visite" href="../">Visite 3D</a>
+  </header>
+  <main id="contenu" class="projet" data-projet="tri" data-titre="Ligne de tri par poids">
+    <header class="une une--automatisme">
+      <div class="bord une__in">
+        <div class="une__dit">
+          <a class="lien une__retour" href="../projets.html" data-hors-visite>Tous les projets</a>
+          <h1 id="titre-projet">Ligne de tri par poids</h1>
+          <p class="chapo">Une ligne qui pèse des cartons et les trie en trois classes : programme Ladder structuré en Grafcet, liaison Modbus TCP avec la simulation et schéma électrique complet.</p>
+          <dl class="fiche">
+            <div><dt>Cadre</dt><dd>Projet personnel, automatisme industriel</dd></div>
+            <div><dt>Période</dt><dd>Octobre – novembre 2026</dd></div>
+            <div><dt>Mon rôle</dt><dd>Seul, de la scène au schéma</dd></div>
+          </dl>
+        </div>
+        <figure class="une__img une__img--boucle" style="view-transition-name:p-tri;aspect-ratio:800/600">
+          <video class="boucle" data-boucle muted loop playsinline preload="auto" poster="../assets/boucles/tri.webp" width="800" height="600" aria-label="La ligne de tri en 3D : trois cartons sont pesés, puis partent à gauche, à droite ou tout droit."><source src="../assets/boucles/tri.webm" type="video/webm"><source src="../assets/boucles/tri.mp4" type="video/mp4"></video><button type="button" class="pause" data-pause aria-label="Mettre l’animation en pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause__stop" d="M5.5 3.5v9M10.5 3.5v9"/><path class="pause__va" d="M5 3l8 5-8 5z"/></svg></button>
+        </figure>
+      </div>
+    </header>
+
+    <section class="bord bloc" aria-label="Le film du projet">
+      <figure class="film">
+          <div class="film__cadre" data-film><video src="../assets/video/tri-montage.mp4" poster="../assets/video/tri-montage-poster.webp" controls playsinline preload="none" data-nom="tri-montage" data-cap="La ligne en simulation, la liaison Modbus, le Grafcet, le Ladder et les six folios du schéma. Seuls les passages où tout fonctionne ont été gardés ; les plans marqués ×1,2 sont accélérés." aria-label="La ligne en simulation, la liaison Modbus, le Grafcet, le Ladder et les six folios du schéma. Seuls les passages où tout fonctionne ont été gardés ; les plans marqués ×1,2 sont accélérés."></video><span class="lire" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span></div>
+          <figcaption>La ligne en simulation, la liaison Modbus, le Grafcet, le Ladder et les six folios du schéma. Seuls les passages où tout fonctionne ont été gardés ; les plans marqués ×1,2 sont accélérés.</figcaption>
+        </figure>
+    </section>
+
+    <section class="bord bloc recit">
+      <div class="recit__col">
+        <h2>Le projet</h2>
+        <p>Un projet personnel pour me former à l’automatisme industriel. Dans la scène Factory I/O « Sorting by Weight », un tapis amène des cartons de 8, 10 et 15 kg sur une balance (signal 0–10 V), puis un trieur à roues escamotables les envoie à gauche, à droite ou tout droit. La ligne est une simulation ; le schéma électrique, lui, est pensé pour un vrai automate Schneider M241.</p>
+        <ul class="mesures">
+            <li><b>5</b> étapes de Grafcet, un seul carton traité à la fois</li>
+            <li><b>37</b> réseaux Ladder dans le programme final</li>
+            <li><b>6</b> folios de schéma électrique sous QElectroTech</li>
+        </ul>
+      </div>
+      <div class="recit__col">
+        <h2>Ce que j’ai fait</h2>
+        <ul class="faits">
+          <li>Relier CODESYS V3.5 SP22 (Control Win, serveur) à Factory I/O (client) en Modbus TCP : capteurs en coils, poids mis à l’échelle ×100 dans un registre, actionneurs en entrées</li>
+          <li>Structurer le programme en Grafcet à 5 étapes avec des bobines SET / RESET : attente, chargement d’un seul carton, pesée, transfert, dégagement</li>
+          <li>Programmer en Ladder la marche par auto-maintien, l’arrêt, l’arrêt d’urgence, le Reset et les voyants Start et Stop</li>
+          <li>Stabiliser la pesée par une temporisation TON de 1 s, puis classer le carton : petit sous 450, grand au-dessus de 625, moyen entre les deux</li>
+          <li>N’admettre qu’un carton à la fois par la barrière d’entrée (mémoires Vu et Passe, dégagement de 0,5 s)</li>
+          <li>Commander les tapis KM1 à KM5 et le trieur YV1 à YV3, compter les cartons de chaque classe avec trois CTU et afficher le poids</li>
+          <li>Dessiner le schéma sous QElectroTech : 5 départs moteur en démarrage direct, alimentation 230 V AC → 24 V DC, automate TM241CE24R, entrées PNP et barrières réflex NF, sorties relais et transistor, chaîne de sécurité</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-galerie>
+      <div class="titre"><h2>Schéma électrique</h2></div>
+      <p class="chapo">Dessiné pour un vrai automate Schneider M241 (TM241CE24R) : puissance, alimentation 24 V, entrées, sorties et chaîne de sécurité. Cliquez sur un folio pour l’agrandir.</p>
+      <div class="grille grille--deux">
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-11.webp" data-l="1800" data-h="1249" data-nom="tri-11" data-cap="Folio 1, puissance : 5 départs moteur directs (sectionneur-fusible, KM1 à KM5, relais thermiques F1 à F5), moteurs couplés en étoile, disjoncteur Q4 vers la commande" aria-label="Agrandir : Folio 1, puissance : 5 départs moteur directs (sectionneur-fusible, KM1 à KM5, relais thermiques F1 à F5), moteurs couplés en étoile, disjoncteur Q4 vers la commande"><img src="../assets/img/tri-11-sm.webp" srcset="../assets/img/tri-11-sm.webp 900w, ../assets/img/tri-11.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="624" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 1, puissance : 5 départs moteur directs (sectionneur-fusible, KM1 à KM5, relais thermiques F1 à F5), moteurs couplés en étoile, disjoncteur Q4 vers la commande</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-12.webp" data-l="1800" data-h="1222" data-nom="tri-12" data-cap="Folio 2, alimentation G1 230 V AC → 24 V DC et automate Schneider M241 (TM241CE24R)" aria-label="Agrandir : Folio 2, alimentation G1 230 V AC → 24 V DC et automate Schneider M241 (TM241CE24R)"><img src="../assets/img/tri-12-sm.webp" srcset="../assets/img/tri-12-sm.webp 900w, ../assets/img/tri-12.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="611" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 2, alimentation G1 230 V AC → 24 V DC et automate Schneider M241 (TM241CE24R)</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-13.webp" data-l="1800" data-h="1002" data-nom="tri-13" data-cap="Folio 3, entrées I0 à I7 : arrêt d’urgence et Stop en NF, Start, Reset, sélecteur, capteurs PNP 3 fils" aria-label="Agrandir : Folio 3, entrées I0 à I7 : arrêt d’urgence et Stop en NF, Start, Reset, sélecteur, capteurs PNP 3 fils"><img src="../assets/img/tri-13-sm.webp" srcset="../assets/img/tri-13-sm.webp 900w, ../assets/img/tri-13.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="501" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 3, entrées I0 à I7 : arrêt d’urgence et Stop en NF, Start, Reset, sélecteur, capteurs PNP 3 fils</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-14.webp" data-l="1800" data-h="1219" data-nom="tri-14" data-cap="Folio 4, entrées I8 à I13 : six capteurs PNP 3 fils" aria-label="Agrandir : Folio 4, entrées I8 à I13 : six capteurs PNP 3 fils"><img src="../assets/img/tri-14-sm.webp" srcset="../assets/img/tri-14-sm.webp 900w, ../assets/img/tri-14.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="609" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 4, entrées I8 à I13 : six capteurs PNP 3 fils</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-15.webp" data-l="1800" data-h="1244" data-nom="tri-15" data-cap="Folio 5, sorties relais : arrêt d’urgence et contacts des relais thermiques F1 à F5 en série, puis bobines KM1 à KM5 et voyant H1" aria-label="Agrandir : Folio 5, sorties relais : arrêt d’urgence et contacts des relais thermiques F1 à F5 en série, puis bobines KM1 à KM5 et voyant H1"><img src="../assets/img/tri-15-sm.webp" srcset="../assets/img/tri-15-sm.webp 900w, ../assets/img/tri-15.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="622" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 5, sorties relais : arrêt d’urgence et contacts des relais thermiques F1 à F5 en série, puis bobines KM1 à KM5 et voyant H1</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-16.webp" data-l="1800" data-h="986" data-nom="tri-16" data-cap="Folio 6, sorties transistor protégées par un fusible : trieur YV1 à YV3 et voyant H2" aria-label="Agrandir : Folio 6, sorties transistor protégées par un fusible : trieur YV1 à YV3 et voyant H2"><img src="../assets/img/tri-16-sm.webp" srcset="../assets/img/tri-16-sm.webp 900w, ../assets/img/tri-16.webp 1800w" sizes="(max-width: 640px) 100vw, 48vw" width="900" height="493" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Folio 6, sorties transistor protégées par un fusible : trieur YV1 à YV3 et voyant H2</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-galerie>
+      <div class="titre"><h2>Le programme</h2></div>
+      <div class="grille grille--trois">
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-1.webp" data-l="1800" data-h="1189" data-nom="tri-1" data-cap="La scène Factory I/O « Sorting by Weight » : tapis d’entrée, balance, trieur et trois tapis de sortie" aria-label="Agrandir : La scène Factory I/O « Sorting by Weight » : tapis d’entrée, balance, trieur et trois tapis de sortie"><img src="../assets/img/tri-1-sm.webp" srcset="../assets/img/tri-1-sm.webp 900w, ../assets/img/tri-1.webp 1800w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="594" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>La scène Factory I/O « Sorting by Weight » : tapis d’entrée, balance, trieur et trois tapis de sortie</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/tri-2.webp" data-l="760" data-h="650" data-nom="tri-2" data-cap="Mappage Modbus TCP : capteurs en coils 0 à 13, poids en holding register 0, actionneurs en inputs 0 à 10" aria-label="Agrandir : Mappage Modbus TCP : capteurs en coils 0 à 13, poids en holding register 0, actionneurs en inputs 0 à 10"><img src="../assets/img/tri-2-sm.webp" srcset="../assets/img/tri-2-sm.webp 760w, ../assets/img/tri-2.webp 760w" sizes="(max-width: 640px) 100vw, 32vw" width="760" height="650" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Mappage Modbus TCP : capteurs en coils 0 à 13, poids en holding register 0, actionneurs en inputs 0 à 10</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-3.webp" data-l="1344" data-h="982" data-nom="tri-3" data-cap="Grafcet de la ligne : 5 étapes, le cycle revient en X1 après chaque tri" aria-label="Agrandir : Grafcet de la ligne : 5 étapes, le cycle revient en X1 après chaque tri"><img src="../assets/img/tri-3-sm.webp" srcset="../assets/img/tri-3-sm.webp 900w, ../assets/img/tri-3.webp 1344w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="658" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Grafcet de la ligne : 5 étapes, le cycle revient en X1 après chaque tri</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-4.webp" data-l="1560" data-h="932" data-nom="tri-4" data-cap="Ladder, réseaux 1 à 4 : Marche par auto-maintien, Raz, voyants Start et Stop" aria-label="Agrandir : Ladder, réseaux 1 à 4 : Marche par auto-maintien, Raz, voyants Start et Stop"><img src="../assets/img/tri-4-sm.webp" srcset="../assets/img/tri-4-sm.webp 900w, ../assets/img/tri-4.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="538" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 1 à 4 : Marche par auto-maintien, Raz, voyants Start et Stop</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-5.webp" data-l="1560" data-h="636" data-nom="tri-5" data-cap="Ladder, réseaux 5 et 6 : classe Moyen et capteur du tapis choisi" aria-label="Agrandir : Ladder, réseaux 5 et 6 : classe Moyen et capteur du tapis choisi"><img src="../assets/img/tri-5-sm.webp" srcset="../assets/img/tri-5-sm.webp 900w, ../assets/img/tri-5.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="367" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 5 et 6 : classe Moyen et capteur du tapis choisi</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--haute">
+          <button type="button" data-vue="../assets/img/tri-6.webp" data-l="1560" data-h="2444" data-nom="tri-6" data-cap="Ladder, réseaux 7 à 16 : transitions et désactivations du Grafcet (SET / RESET)" aria-label="Agrandir : Ladder, réseaux 7 à 16 : transitions et désactivations du Grafcet (SET / RESET)"><img src="../assets/img/tri-6-sm.webp" srcset="../assets/img/tri-6-sm.webp 900w, ../assets/img/tri-6.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="1410" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 7 à 16 : transitions et désactivations du Grafcet (SET / RESET)</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-7.webp" data-l="1560" data-h="896" data-nom="tri-7" data-cap="Ladder, réseaux 17 à 19 : pesée de 1 s (TON), comparaisons LT 450 et GT 625" aria-label="Agrandir : Ladder, réseaux 17 à 19 : pesée de 1 s (TON), comparaisons LT 450 et GT 625"><img src="../assets/img/tri-7-sm.webp" srcset="../assets/img/tri-7-sm.webp 900w, ../assets/img/tri-7.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="517" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 17 à 19 : pesée de 1 s (TON), comparaisons LT 450 et GT 625</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-8.webp" data-l="1560" data-h="1088" data-nom="tri-8" data-cap="Ladder, réseaux 20 à 24 : admission d’un seul carton par la barrière d’entrée" aria-label="Agrandir : Ladder, réseaux 20 à 24 : admission d’un seul carton par la barrière d’entrée"><img src="../assets/img/tri-8-sm.webp" srcset="../assets/img/tri-8-sm.webp 900w, ../assets/img/tri-8.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="628" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 20 à 24 : admission d’un seul carton par la barrière d’entrée</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--haute">
+          <button type="button" data-vue="../assets/img/tri-9.webp" data-l="1560" data-h="2140" data-nom="tri-9" data-cap="Ladder, réseaux 25 à 33 : tapis KM1 à KM5 et trieur YV1 à YV3" aria-label="Agrandir : Ladder, réseaux 25 à 33 : tapis KM1 à KM5 et trieur YV1 à YV3"><img src="../assets/img/tri-9-sm.webp" srcset="../assets/img/tri-9-sm.webp 900w, ../assets/img/tri-9.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="1235" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 25 à 33 : tapis KM1 à KM5 et trieur YV1 à YV3</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/tri-10.webp" data-l="1560" data-h="1200" data-nom="tri-10" data-cap="Ladder, réseaux 34 à 37 : compteurs CTU et afficheur de poids" aria-label="Agrandir : Ladder, réseaux 34 à 37 : compteurs CTU et afficheur de poids"><img src="../assets/img/tri-10-sm.webp" srcset="../assets/img/tri-10-sm.webp 900w, ../assets/img/tri-10.webp 1560w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="692" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Ladder, réseaux 34 à 37 : compteurs CTU et afficheur de poids</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="bord bloc">
+      <div class="titre"><h2>Ce qui a coincé</h2></div>
+      <dl class="noeuds">
+        <div><dt>La liaison Modbus ne passait pas</dt><dd>Passerelle non configurée, carte réseau à 0.0.0.0, tailles des zones Modbus : résolu pas à pas.</dd></div>
+        <div><dt>L’auto-maintien ne tenait pas</dt><dd>J’ai compris la différence entre le bouton, qui ne donne qu’une impulsion, et la mémoire Marche.</dd></div>
+        <div><dt>Le poids, instable, était lu trop tôt</dt><dd>Une temporisation TON de 1 s avant la lecture.</dd></div>
+        <div><dt>Deux cartons se retrouvaient sur le trieur</dt><dd>Un Grafcet qui ne traite qu’un carton à la fois, et une seule admission par la barrière d’entrée.</dd></div>
+        <div><dt>Les gros cartons déclenchaient plusieurs capteurs</dt><dd>Seul le capteur du tapis choisi est pris en compte.</dd></div>
+        <div><dt>Une barrière réflex était lue à l’envers</dt><dd>J’ai vérifié sa polarité réelle en ligne, puis corrigé le programme.</dd></div>
+        <div><dt>Le tri à gauche et à droite restait bloqué</dt><dd>La balance continue d’avancer pendant le dégagement.</dd></div>
+        <div><dt>Des erreurs de câblage dans le schéma</dt><dd>Courts-circuits entre phases et entre + et 0 V, COM des sorties côté 0 V, fusible en parallèle : tous trouvés et corrigés.</dd></div>
+      </dl>
+    </section>
+
+    <section class="bord bloc outils">
+      <div>
+        <h2>Outils et savoir-faire</h2>
+        <p>CODESYS V3.5 SP22, Factory I/O, QElectroTech, Schneider M241, TM241CE24R, Ladder, Grafcet SET / RESET, Modbus TCP, Temporisations et compteurs, Schéma électrique, Mise au point en ligne.</p>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-hors-visite>
+      <a class="appel" href="../?escale=tri">
+        <span>Ce projet est aussi à bord du Vogue Merry, ma visite en 3D. Le robot vous y dépose, le narrateur le raconte.</span>
+        <span class="bouton bouton--feu">Voir ce projet en 3D</span>
+      </a>
+    </section>
+
+    <nav class="bord voisins" aria-label="Autres projets" data-hors-visite>
+      <a href="auto.html"><span class="mat mat--energie"><img src="../assets/img/auto-1-sm.webp" srcset="../assets/img/auto-1-sm.webp 675w, ../assets/img/auto-1.webp 1350w" sizes="200px" width="675" height="900" alt="" loading="lazy" decoding="async"></span><span><small>Projet précédent</small>Automatisme et armoires électriques</span></a>
+      <a href="jrc.html"><span class="mat mat--electronique"><img style="object-position:50% 66%" src="../assets/img/jrc-6-sm.webp" srcset="../assets/img/jrc-6-sm.webp 678w, ../assets/img/jrc-6.webp 1054w" sizes="200px" width="678" height="900" alt="" loading="lazy" decoding="async"></span><span><small>Projet suivant</small>Module Joueur JRC</span></a>
+    </nav>
+  </main>
+  <footer class="pied" id="contact">
+    <div class="bord pied__in">
+      <div>
+        <h2>Une question sur un projet&nbsp;? Écrivez-moi.</h2>
+        <p>Je suis à Bordeaux, mobile dans toute la France.</p>
+        <p class="pied__mail"><a href="mailto:thiawkouthieye@gmail.com">thiawkouthieye@gmail.com</a> <button type="button" class="bouton bouton--clair" data-copie="thiawkouthieye@gmail.com">Copier l’adresse</button></p>
+      </div>
+      <ul class="pied__liens">
+        <li><a href="tel:+33745355813">+33 7 45 35 58 13</a></li>
+        <li><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="../Kouthieye_Thiaw_CV.pdf" download>CV en PDF</a></li>
+      </ul>
+      <nav class="pied__nav" aria-label="Pages du site, en bas">
+        <a href="../accueil.html">Accueil</a>
+        <a href="../projets.html">Projets</a>
+        <a href="../galerie.html">En images</a>
+        <a href="../parcours.html">Parcours</a>
+        <a href="../apropos.html">À propos</a>
+        <a href="../cv.html">CV</a>
+        <a href="../">Visite 3D</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

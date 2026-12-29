@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Identification d’un moteur et d’un système thermique | Kouthieye Thiaw</title>
+  <meta name="description" content="Passer du système réel à son modèle : un système thermique et un moteur à courant continu identifiés au premier ordre.">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://kouthieye-thiaw.github.io/projets/identif.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Identification d’un moteur et d’un système thermique | Kouthieye Thiaw">
+  <meta property="og:description" content="Passer du système réel à son modèle : un système thermique et un moteur à courant continu identifiés au premier ordre.">
+  <meta property="og:url" content="https://kouthieye-thiaw.github.io/projets/identif.html">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/identif-1.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
+  <link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>addEventListener('unhandledrejection', function (e) { if (e.reason && /ViewTransition/.test(e.reason.message)) e.preventDefault(); }); // un fondu sauté par le navigateur n'est pas une erreur</script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=a30918d1">
+  <script type="module" src="../assets/js/site.js?v=562e69c9"></script>
+</head>
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="tete">
+    <a class="tete__nom" href="../accueil.html">Kouthieye Thiaw</a>
+    <nav class="tete__nav" aria-label="Pages du site">
+      <a href="../projets.html" aria-current="page">Projets</a>
+      <a href="../galerie.html">En images</a>
+      <a href="../parcours.html">Parcours</a>
+      <a href="../apropos.html">À propos</a>
+      <a href="../cv.html">CV</a>
+    </nav>
+    <a class="bouton bouton--feu tete__visite" href="../">Visite 3D</a>
+  </header>
+  <main id="contenu" class="projet" data-projet="identif" data-titre="Identification d’un moteur et d’un système thermique">
+    <header class="une une--automatisme">
+      <div class="bord une__in">
+        <div class="une__dit">
+          <a class="lien une__retour" href="../projets.html" data-hors-visite>Tous les projets</a>
+          <h1 id="titre-projet">Identification d’un moteur et d’un système thermique</h1>
+          <p class="chapo">Passer du système réel à son modèle : un système thermique et un moteur à courant continu identifiés au premier ordre.</p>
+          <dl class="fiche">
+            <div><dt>Cadre</dt><dd>BUT 2, S3, automatique, TP1 et TP2</dd></div>
+            <div><dt>Période</dt><dd>Décembre 2025</dd></div>
+            <div><dt>Mon rôle</dt><dd>Binôme avec Joris Coppi</dd></div>
+          </dl>
+        </div>
+        <figure class="une__img">
+          <button type="button" data-vue="../assets/img/identif-1.webp" data-l="852" data-h="592" data-nom="identif-1" data-cap="Le banc : moteur, génératrice et carte de commande" aria-label="Agrandir : Banc du moteur à courant continu : moteur, génératrice tachymétrique et carte de commande"><img style="view-transition-name:p-identif" src="../assets/img/identif-1-sm.webp" srcset="../assets/img/identif-1-sm.webp 852w, ../assets/img/identif-1.webp 852w" sizes="(max-width: 900px) 100vw, 55vw" width="852" height="592" alt="Banc du moteur à courant continu : moteur, génératrice tachymétrique et carte de commande" fetchpriority="high" decoding="async"></button>
+        </figure>
+      </div>
+    </header>
+
+    <section class="bord bloc recit">
+      <div class="recit__col">
+        <h2>Le projet</h2>
+        <p>Deux TP pour passer du système physique à son modèle mathématique : un système thermique piloté par Arduino, puis un moteur à courant continu identifié en « boîte noire ». Dans les deux cas, un premier ordre H(p) = K / (1 + τp), dont on extrait K et τ par la mesure, avant de dimensionner une commande.</p>
+        <ul class="mesures">
+            <li><b>132,1&nbsp;s</b> constante de temps du système thermique (K = 0,54)</li>
+            <li><b>29,2&nbsp;ms</b> constante de temps du moteur CC, par la réponse indicielle</li>
+            <li><b>3&nbsp;Hz</b> fréquence de coupure du moteur relevée au diagramme de Bode</li>
+        </ul>
+      </div>
+      <div class="recit__col">
+        <h2>Ce que j’ai fait</h2>
+        <ul class="faits">
+          <li>Relever la réponse indicielle du système thermique sur l’interface Arduino, puis calculer K = 0,54 et τ = 132,1 s par la méthode des 63 %</li>
+          <li>Tracer son diagramme de Bode sous Matlab et établir son schéma bloc</li>
+          <li>Commander en boucle ouverte (consigne 40 °C), puis observer l’effet d’une perturbation au ventilateur</li>
+          <li>Passer en boucle fermée en ajoutant le calcul de l’erreur dans le programme : la perturbation est compensée</li>
+          <li>Identifier le moteur CC par un échelon de rapport cyclique de 20 % à 40 % : cinq acquisitions moyennées sous Matlab, modèle validé avec lsim (K = 10,44 ; τ = 29,2 ms)</li>
+          <li>L’identifier aussi en fréquentiel, de 0,2 à 33,7 Hz : gain ≈ 32,5 dB, coupure ≈ 3 Hz, τ ≈ 53 ms</li>
+          <li>Expliquer l’écart entre les deux méthodes par les frottements secs, et retenir le modèle temporel pour l’asservissement</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-galerie>
+      <div class="titre"><h2>Schéma, courbes et code</h2></div>
+      <div class="grille grille--trois">
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/identif-2.webp" data-l="1019" data-h="605" data-nom="identif-2" data-cap="Les mesures, et le modèle identifié" aria-label="Agrandir : Les mesures, et le modèle identifié"><img src="../assets/img/identif-2-sm.webp" srcset="../assets/img/identif-2-sm.webp 900w, ../assets/img/identif-2.webp 1019w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="534" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Les mesures, et le modèle identifié</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/identif-3.webp" data-l="999" data-h="603" data-nom="identif-3" data-cap="Diagramme de Bode : mesure et modèle" aria-label="Agrandir : Diagramme de Bode : mesure et modèle"><img src="../assets/img/identif-3-sm.webp" srcset="../assets/img/identif-3-sm.webp 900w, ../assets/img/identif-3.webp 999w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="543" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Diagramme de Bode : mesure et modèle</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/identif-4.webp" data-l="1782" data-h="970" data-nom="identif-4" data-cap="Montée en température, commande constante" aria-label="Agrandir : Montée en température, commande constante"><img src="../assets/img/identif-4-sm.webp" srcset="../assets/img/identif-4-sm.webp 900w, ../assets/img/identif-4.webp 1782w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="490" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Montée en température, commande constante</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/identif-5.webp" data-l="1783" data-h="943" data-nom="identif-5" data-cap="Température, erreur et commande : une perturbation, puis le retour" aria-label="Agrandir : Température, erreur et commande : une perturbation, puis le retour"><img src="../assets/img/identif-5-sm.webp" srcset="../assets/img/identif-5-sm.webp 900w, ../assets/img/identif-5.webp 1783w" sizes="(max-width: 640px) 100vw, 32vw" width="900" height="476" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Température, erreur et commande : une perturbation, puis le retour</figcaption>
+        </figure>
+        <figure class="vue vue--plan">
+          <button type="button" data-vue="../assets/img/identif-6.webp" data-l="550" data-h="301" data-nom="identif-6" data-cap="Le schéma-bloc du système" aria-label="Agrandir : Le schéma-bloc du système"><img src="../assets/img/identif-6-sm.webp" srcset="../assets/img/identif-6-sm.webp 550w, ../assets/img/identif-6.webp 550w" sizes="(max-width: 640px) 100vw, 32vw" width="550" height="301" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Le schéma-bloc du système</figcaption>
+        </figure>
+        <figure class="vue vue--plan vue--nuit">
+          <button type="button" data-vue="../assets/img/identif-7.webp" data-l="855" data-h="553" data-nom="identif-7" data-cap="Le script : gain 10,44, constante de temps 29,2 ms" aria-label="Agrandir : Le script : gain 10,44, constante de temps 29,2 ms"><img src="../assets/img/identif-7-sm.webp" srcset="../assets/img/identif-7-sm.webp 855w, ../assets/img/identif-7.webp 855w" sizes="(max-width: 640px) 100vw, 32vw" width="855" height="553" alt="" loading="lazy" decoding="async"><span class="loupe" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></span></button>
+          <figcaption>Le script : gain 10,44, constante de temps 29,2 ms</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="bord bloc outils">
+      <div>
+        <h2>Outils et savoir-faire</h2>
+        <p>Matlab, Arduino, Génératrice tachymétrique, Schémas blocs, Identification de systèmes, Réponse indicielle, Diagramme de Bode, Boucle ouverte et fermée, Transformée de Laplace.</p>
+      </div>
+      <div>
+        <h2>Documents</h2>
+        <ul class="docs">
+          <li><a href="../assets/pdf/cr-automatique-s3.pdf" target="_blank" rel="noopener">Compte rendu S3 (PDF)</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-hors-visite>
+      <a class="appel" href="../?escale=identif">
+        <span>Ce projet est aussi à bord du Vogue Merry, ma visite en 3D. Le robot vous y dépose, le narrateur le raconte.</span>
+        <span class="bouton bouton--feu">Voir ce projet en 3D</span>
+      </a>
+    </section>
+
+    <nav class="bord voisins" aria-label="Autres projets" data-hors-visite>
+      <a href="drone.html"><span class="mat mat--automatisme mat--dessin"><img src="../assets/img/drone.svg" width="1200" height="900" alt="" loading="lazy" decoding="async"></span><span><small>Projet précédent</small>Drone Parrot, modélisation et PID</span></a>
+      <a href="regul.html"><span class="mat mat--automatisme mat--dessin mat--entier"><img src="../assets/img/regul-3-sm.webp" srcset="../assets/img/regul-3-sm.webp 900w, ../assets/img/regul-3.webp 1310w" sizes="200px" width="900" height="599" alt="" loading="lazy" decoding="async"></span><span><small>Projet suivant</small>Régulation P et PI d’un moteur</span></a>
+    </nav>
+  </main>
+  <footer class="pied" id="contact">
+    <div class="bord pied__in">
+      <div>
+        <h2>Une question sur un projet&nbsp;? Écrivez-moi.</h2>
+        <p>Je suis à Bordeaux, mobile dans toute la France.</p>
+        <p class="pied__mail"><a href="mailto:thiawkouthieye@gmail.com">thiawkouthieye@gmail.com</a> <button type="button" class="bouton bouton--clair" data-copie="thiawkouthieye@gmail.com">Copier l’adresse</button></p>
+      </div>
+      <ul class="pied__liens">
+        <li><a href="tel:+33745355813">+33 7 45 35 58 13</a></li>
+        <li><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="../Kouthieye_Thiaw_CV.pdf" download>CV en PDF</a></li>
+      </ul>
+      <nav class="pied__nav" aria-label="Pages du site, en bas">
+        <a href="../accueil.html">Accueil</a>
+        <a href="../projets.html">Projets</a>
+        <a href="../galerie.html">En images</a>
+        <a href="../parcours.html">Parcours</a>
+        <a href="../apropos.html">À propos</a>
+        <a href="../cv.html">CV</a>
+        <a href="../">Visite 3D</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

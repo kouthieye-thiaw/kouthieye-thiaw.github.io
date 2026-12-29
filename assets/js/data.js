@@ -67,7 +67,7 @@ window.PROJECTS = [
     title: 'Module Joueur JRC — carte USB de jeu de réaction',
     short: 'Une carte 80 × 80 mm à 4 boutons, 4 LED RGB et un buzzer, pilotée par le PC en USB : du cahier des charges à la carte testée, chronomètre à la milliseconde.',
     year: '2026', frame: 'SAÉ5 · BUT GEII 3 · équipe EQ15', duration: 'BUT 3 · automne 2026', role: 'En équipe : conception, programme et dossier de conception',
-    cover: 'jrc-1', alt: 'Vue 3D KiCad de la carte Module Joueur : 4 boutons, 4 LED RGB, buzzer et connecteur USB',
+    cover: 'jrc-6', coverPos: '50% 66%', alt: 'La carte Module Joueur fabriquée, avec ses quatre boutons de couleur, branchée en USB',
     live: {
       src: 'assets/jrc/carte.html',
       title: 'la carte en 3D — interactive',
@@ -79,7 +79,7 @@ window.PROJECTS = [
       { src: 'jrc-6', cap: 'Mesure au multimètre USB, tout allumé : 5,15 V et 0,089 A, sous les 100 mA exigés' },
       { src: 'jrc-2', cap: 'Schéma complet : convertisseur USB-série CY7C65213, ATmega328P, boutons, LED RGB à anode commune et buzzer' },
       { src: 'jrc-3', cap: 'La carte fabriquée, vue de dessous' },
-      { src: 'jrc-4', cap: 'Contrôle des dimensions au pied à coulisse : 80 × 80 mm à ± 0,5 mm' }
+      { src: 'jrc-4', cap: 'Contrôle des dimensions au pied à coulisse' }
     ],
     figures: [
       { v: 1, u: 'ms', l: 'résolution du chronomètre de réaction (précision < 0,1 %)' },
@@ -564,7 +564,7 @@ window.PROJECTS = [
   }
 ];
 
-/* Les trois univers : textes, compétences et vignettes animées (assets/js/univers.js) */
+/* Les trois univers : textes, compétences, comptes rendus et photos de TP */
 window.UNIVERS = [
   {
     id: 'energie', n: '01', title: 'Énergie & électrotechnique', short: 'énergie',

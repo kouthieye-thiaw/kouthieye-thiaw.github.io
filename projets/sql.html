@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Base de données Northwind | Kouthieye Thiaw</title>
+  <meta name="description" content="Administrer une base MySQL, écrire requêtes et vues, puis les exploiter dans un script Python.">
+  <meta name="theme-color" content="#fcfbf8">
+  <link rel="canonical" href="https://kouthieye-thiaw.github.io/projets/sql.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Base de données Northwind | Kouthieye Thiaw">
+  <meta property="og:description" content="Administrer une base MySQL, écrire requêtes et vues, puis les exploiter dans un script Python.">
+  <meta property="og:url" content="https://kouthieye-thiaw.github.io/projets/sql.html">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/og-vogue-merry.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
+  <link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <script>addEventListener('unhandledrejection', function (e) { if (e.reason && /ViewTransition/.test(e.reason.message)) e.preventDefault(); }); // un fondu sauté par le navigateur n'est pas une erreur</script>
+  <link rel="stylesheet" href="../assets/css/site.css?v=a30918d1">
+  <script type="module" src="../assets/js/site.js?v=562e69c9"></script>
+</head>
+<body>
+  <a class="saut" href="#contenu">Aller au contenu</a>
+  <header class="tete">
+    <a class="tete__nom" href="../accueil.html">Kouthieye Thiaw</a>
+    <nav class="tete__nav" aria-label="Pages du site">
+      <a href="../projets.html" aria-current="page">Projets</a>
+      <a href="../galerie.html">En images</a>
+      <a href="../parcours.html">Parcours</a>
+      <a href="../apropos.html">À propos</a>
+      <a href="../cv.html">CV</a>
+    </nav>
+    <a class="bouton bouton--feu tete__visite" href="../">Visite 3D</a>
+  </header>
+  <main id="contenu" class="projet" data-projet="sql" data-titre="Base de données Northwind">
+    <header class="une une--automatisme">
+      <div class="bord une__in">
+        <div class="une__dit">
+          <a class="lien une__retour" href="../projets.html" data-hors-visite>Tous les projets</a>
+          <h1 id="titre-projet">Base de données Northwind</h1>
+          <p class="chapo">Administrer une base MySQL, écrire requêtes et vues, puis les exploiter dans un script Python.</p>
+          <dl class="fiche">
+            <div><dt>Cadre</dt><dd>BUT 3, Ressource Base de données</dd></div>
+            <div><dt>Période</dt><dd>TP, séances 1 à 5</dd></div>
+            <div><dt>Mon rôle</dt><dd>Travail individuel</dd></div>
+          </dl>
+        </div>
+        <figure class="une__img une__img--dessin">
+          <button type="button" data-vue="../assets/img/sql.svg" data-l="1200" data-h="900" data-nom="sql" data-cap="Le modèle relationnel de Northwind" aria-label="Agrandir : Schéma relationnel de la base Northwind"><img style="view-transition-name:p-sql" src="../assets/img/sql.svg" width="1200" height="900" alt="Schéma relationnel de la base Northwind" fetchpriority="high" decoding="async"></button>
+        </figure>
+      </div>
+    </header>
+
+    <section class="bord bloc recit">
+      <div class="recit__col">
+        <h2>Le projet</h2>
+        <p>Série de TP sur un serveur MariaDB / MySQL (Debian, accès SSH) : création et administration d’une base, puis analyse rétroactive de Northwind, la modélisation d’une centrale d’achat où des clients passent des commandes.</p>
+        <ul class="mesures">
+            <li><b>77</b> produits dans la base</li>
+            <li><b>8</b> catégories analysées</li>
+            <li><b>518</b> lignes dans la vue v_stat_produit</li>
+        </ul>
+      </div>
+      <div class="recit__col">
+        <h2>Ce que j’ai fait</h2>
+        <ul class="faits">
+          <li>Créer une base et attribuer les droits d’un utilisateur (CREATE DATABASE, GRANT)</li>
+          <li>Tester l’intégrité : clés primaires et clés étrangères</li>
+          <li>Importer des fichiers CSV, sauvegarder et restaurer la base avec mysqldump</li>
+          <li>Retrouver le modèle de Northwind par ingénierie inverse (concepteur phpMyAdmin)</li>
+          <li>Écrire des requêtes : jointures, GROUP BY, COUNT / MIN / MAX, DATE_FORMAT, LIMIT</li>
+          <li>Créer les vues v_stat_produit et v_stat_annee (chiffre d’affaires par produit et par année)</li>
+          <li>Développer un menu console en Python (mysql.connector) : catégories, recherche LIKE, statistiques de ventes</li>
+          <li>Construire un tableau croisé dynamique à partir d’un export CSV</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bord bloc">
+      <div class="titre"><h2>Une requête, puis le menu en Python</h2></div>
+      <pre class="terminal" tabindex="0" aria-label="Extrait du terminal"><b>MariaDB [northwind]&gt;</b> SELECT c.CategoryName, COUNT(*) AS nombre,
+    -&gt; MIN(p.Price) AS min, MAX(p.Price) AS max
+    -&gt; FROM Products p JOIN Categories c USING (CategoryID)
+    -&gt; GROUP BY c.CategoryName;
++----------------+--------+-----+-----+
+| CategoryName   | nombre | min | max |
++----------------+--------+-----+-----+
+| Beverages      |     12 |   5 | 264 |
+| Condiments     |     12 |  10 |  44 |
+| Confections    |     13 |   9 |  81 |
+| Dairy Products |     10 |   3 |  55 |
+| Grains/Cereals |      7 |   7 |  38 |
+| Meat/Poultry   |      6 |   7 | 124 |
+| Produce        |      5 |  10 |  53 |
+| Seafood        |     12 |   6 |  63 |
++----------------+--------+-----+-----+
+8 rows in set (0.00 sec)
+
+<b>but@debian:~$</b> python3 produits03.py
+=================================
+          MENU PRODUITS
+ 0 - Quitter
+ 1 - Lister les catégories
+ 2 - Lister les produits d’une catégorie
+ 3 - Rechercher les produits par leur nom
+ 4 - Statistiques de ventes par année
+                   Choix : <b>4</b>
+ ID produit : <b>38</b>
+ Statistiques annuelles, Côte de Blaye
+ Année Mois : Chiffre
+  1996   10 : 36960 €
+  1997    1 : 26136 €</pre>
+    </section>
+
+    <section class="bord bloc outils">
+      <div>
+        <h2>Outils et savoir-faire</h2>
+        <p>MySQL / MariaDB, phpMyAdmin, Python, mysql.connector, SSH, Debian, Modélisation relationnelle, Requêtes SQL, Vues, Scripts Python, Administration.</p>
+      </div>
+    </section>
+
+    <section class="bord bloc" data-hors-visite>
+      <a class="appel" href="../?escale=sql">
+        <span>Ce projet est aussi à bord du Vogue Merry, ma visite en 3D. Le robot vous y dépose, le narrateur le raconte.</span>
+        <span class="bouton bouton--feu">Voir ce projet en 3D</span>
+      </a>
+    </section>
+
+    <nav class="bord voisins" aria-label="Autres projets" data-hors-visite>
+      <a href="exail.html"><span class="mat mat--energie"><img src="../assets/img/exail-1-sm.webp" srcset="../assets/img/exail-1-sm.webp 900w, ../assets/img/exail-1.webp 1800w" sizes="200px" width="900" height="678" alt="" loading="lazy" decoding="async"></span><span><small>Projet précédent</small>Stage chez Exail Quantum Systems</span></a>
+      <a href="radio.html"><span class="mat mat--electronique"><img src="../assets/img/radio-1-sm.webp" srcset="../assets/img/radio-1-sm.webp 900w, ../assets/img/radio-1.webp 1800w" sizes="200px" width="900" height="678" alt="" loading="lazy" decoding="async"></span><span><small>Projet suivant</small>Antenne HB9CV et radiogoniométrie</span></a>
+    </nav>
+  </main>
+  <footer class="pied" id="contact">
+    <div class="bord pied__in">
+      <div>
+        <h2>Une question sur un projet&nbsp;? Écrivez-moi.</h2>
+        <p>Je suis à Bordeaux, mobile dans toute la France.</p>
+        <p class="pied__mail"><a href="mailto:thiawkouthieye@gmail.com">thiawkouthieye@gmail.com</a> <button type="button" class="bouton bouton--clair" data-copie="thiawkouthieye@gmail.com">Copier l’adresse</button></p>
+      </div>
+      <ul class="pied__liens">
+        <li><a href="tel:+33745355813">+33 7 45 35 58 13</a></li>
+        <li><a href="https://www.linkedin.com/in/kouthieye-thiaw" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="../Kouthieye_Thiaw_CV.pdf" download>CV en PDF</a></li>
+      </ul>
+      <nav class="pied__nav" aria-label="Pages du site, en bas">
+        <a href="../accueil.html">Accueil</a>
+        <a href="../projets.html">Projets</a>
+        <a href="../galerie.html">En images</a>
+        <a href="../parcours.html">Parcours</a>
+        <a href="../apropos.html">À propos</a>
+        <a href="../cv.html">CV</a>
+        <a href="../">Visite 3D</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

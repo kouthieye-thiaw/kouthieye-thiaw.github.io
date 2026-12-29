@@ -23,6 +23,7 @@
   </script>
 </head>
 <body>
+  <nav class="retour" aria-label="Le site"><a href="accueil.html">Retour au site</a><a href="Kouthieye_Thiaw_CV.pdf">Télécharger le PDF</a></nav>
   <main class="page">
     <header class="top">
       <span class="logo"><span class="p">(</span>k<span class="p">)</span>thiaw</span>
@@ -162,7 +163,7 @@
       // affichage sur petit écran : la feuille A4 est réduite pour tenir dans la largeur
       function fit() {
         if (document.documentElement.classList.contains('embed')) return;
-        var s = Math.min(1, (window.innerWidth - 16) / 794);
+        var s = Math.min(1, (Math.min(window.innerWidth, screen.width) - 16) / 794);
         document.documentElement.style.setProperty('--z', s < 1 ? s : 1);
       }
       fit();
