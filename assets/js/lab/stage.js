@@ -6,7 +6,7 @@
    se succéder à l'écran. Rien n'est dessiné quand aucune salle n'est visible.
    La composition est réglée en CSS : la scène se cadre dans l'élément `slot`.
    ========================================================= */
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoomEnvironment } from '../../lib/addons/environments/RoomEnvironment.js';
 import { THREE, Plateau, clamp, lerp, damp, ease, V, PI } from './kit.js';
 
 const FOV = 27;                         // champ vertical de référence, dans le slot
@@ -40,7 +40,7 @@ export class Stage {
       vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: `varying vec3 w; uniform vec3 uC; uniform vec3 uO; uniform float uA; uniform float uR;
         float ln(vec2 q){ vec2 f = abs(fract(q - .5) - .5) / fwidth(q); return 1. - min(min(f.x, f.y), 1.); }
-        void main(){ float d = length(w.xz - uO.xz); float a = (ln(w.xz / 2.) * .9 + ln(w.xz / 10.) * .8) * smoothstep(uR, uR * .12, d); gl_FragColor = vec4(uC, a * uA); }`
+        void main(){ float d = length(w.xz - uO.xz); float a = (ln(w.xz / 2.) * .9 + ln(w.xz / 10.) * .8) * (1. - smoothstep(uR * .12, uR, d)); gl_FragColor = vec4(uC, a * uA); }`
     }));
     this.grid.position.y = 0.006; this.grid.renderOrder = -1;
     s.add(this.floor, this.grid);

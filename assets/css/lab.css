@@ -4,7 +4,7 @@
    chaque salle redevient un simple en-tête de section et l'oscilloscope
    reste utilisable à plat.
    ========================================================= */
-.lab-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100lvh; max-width: none; pointer-events: none; }
+.lab-canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100vh; height: 100lvh; max-width: none; pointer-events: none; }
 .lab-canvas.is-in { position: absolute; height: 100%; }
 html.lab-on main, html.lab-on .footer { position: relative; z-index: 1; }
 .lab-tip { position: fixed; left: 0; top: 0; z-index: 90; max-width: 280px; padding: 7px 11px; border-radius: var(--r-sm); background: var(--ink); color: var(--bone) !important; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .18s; }
@@ -13,11 +13,11 @@ html.lab-on main, html.lab-on .footer { position: relative; z-index: 1; }
 /* ---------- Entrée ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0; padding-top: 76px; padding-bottom: 20px; overflow: clip; touch-action: pan-y; }
 .hero__grid { display: grid; grid-template-columns: minmax(0, 39fr) minmax(0, 61fr); align-items: center; gap: 8px; min-height: 0; }
-.hero__col { position: relative; z-index: 1; display: grid; gap: clamp(18px, 3svh, 30px); justify-items: start; }
-.hero__title { font-size: clamp(56px, min(7.9vw, 15.5svh), 136px); line-height: .84; margin-top: 0; }
+.hero__col { position: relative; z-index: 1; display: grid; gap: clamp(18px, 3vh, 30px); gap: clamp(18px, 3svh, 30px); justify-items: start; }
+.hero__title { font-size: clamp(56px, min(7.9vw, 15.5vh), 136px); font-size: clamp(56px, min(7.9vw, 15.5svh), 136px); line-height: .84; margin-top: 0; }
 .hero__line { padding-right: .09em; }
 .hero__lead { font-size: clamp(16px, 1.2vw, 18px); max-width: 44ch; }
-.osc__slot { position: relative; align-self: stretch; min-height: clamp(280px, 46svh, 620px); margin-right: calc(var(--gutter) * -.6); }
+.osc__slot { position: relative; align-self: stretch; min-height: clamp(280px, 46vh, 620px); min-height: clamp(280px, 46svh, 620px); margin-right: calc(var(--gutter) * -.6); }
 .osc__flat { position: absolute; inset: 4% 4% 4% 6%; display: grid; place-items: center; }
 .osc__flat canvas { width: 100%; height: auto; max-height: 100%; object-fit: contain; border-radius: var(--r-md); }
 html.lab-on .osc__flat { visibility: hidden; }
@@ -66,8 +66,8 @@ html.lab-on .footer { background: var(--bg); }
 .portrait img { filter: grayscale(1) contrast(1.04); transition: filter .8s var(--ease); }
 .portrait:hover img { filter: none; }
 html.lab-on .feuille, html.lab-on .room ~ .hscroll { border-top: 1px solid var(--line); }
-html.lab-on .room { position: relative; height: 150svh; touch-action: pan-y; }
-html.lab-on .room__in { position: sticky; top: 0; height: 100svh; overflow: clip; display: grid; align-items: end; }
+html.lab-on .room { position: relative; height: 150vh; height: 150svh; touch-action: pan-y; }
+html.lab-on .room__in { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; display: grid; align-items: end; }
 .room__view, .room__hots { display: none; }
 html.lab-on .room__view { display: block; position: absolute; inset: 72px 4% 24px 36%; }
 html.lab-on .room__hots { display: block; position: absolute; inset: 0; transition: opacity .3s; pointer-events: none; }
@@ -75,7 +75,7 @@ html.lab-on .room__hots.is-off { opacity: 0; visibility: hidden; }
 /* fondu derrière le texte : il reste lisible quelle que soit la scène */
 html.lab-on .room__in::before { content: ''; position: absolute; left: 0; bottom: 0; width: 52%; height: 74%; background: radial-gradient(ellipse 100% 100% at 0% 100%, var(--bg) 52%, transparent 82%); pointer-events: none; }
 html.lab-on .room[data-room="contact"] .room__in::before { display: none; }
-html.lab-on .room__txt { position: relative; z-index: 1; padding-block: 0 clamp(40px, 9svh, 96px); pointer-events: none; }
+html.lab-on .room__txt { position: relative; z-index: 1; padding-block: 0 clamp(40px, 9vh, 96px); padding-block: 0 clamp(40px, 9svh, 96px); pointer-events: none; }
 html.lab-on .room__txt a, html.lab-on .room__txt button { pointer-events: auto; }
 
 html.lab-on .room__txt .h-lg { font-size: clamp(38px, 4vw, 62px); line-height: .98; max-width: min(9.4em, 36vw); }
@@ -131,13 +131,13 @@ html.lab-on.intro-on .plan, body.case-open .plan { opacity: 0; pointer-events: n
 
 /* ---------- Visite d'un projet ---------- */
 .tour3d { position: relative; }
-.tour3d__pin { position: sticky; top: 0; height: 100svh; margin-top: -73px; overflow: clip; background: var(--bg); touch-action: pan-y; }
+.tour3d__pin { position: sticky; top: 0; height: 100vh; height: 100svh; margin-top: -73px; overflow: clip; background: var(--bg); touch-action: pan-y; }
 /* la scène occupe la droite et se fond dans la colonne de texte */
 .tour3d__view { position: absolute; inset: 0 0 0 30%; touch-action: pan-y; -webkit-mask-image: linear-gradient(90deg, transparent 1%, #000 17%); mask-image: linear-gradient(90deg, transparent 1%, #000 17%); }
 .tour3d__slot { position: absolute; inset: 84px 2% 20px 11%; pointer-events: none; }
 .tour3d__txt { position: absolute; inset: 90px 0 0; pointer-events: none; }
 .tour3d__txt .wrap { position: relative; height: 100%; }
-.tour3d__stop { position: absolute; left: var(--gutter); bottom: clamp(84px, 13svh, 128px); width: min(430px, 29vw); opacity: 0; transform: translateY(36px); visibility: hidden; transition: opacity .4s, transform .7s var(--ease), visibility 0s .4s; }
+.tour3d__stop { position: absolute; left: var(--gutter); bottom: clamp(84px, 13vh, 128px); bottom: clamp(84px, 13svh, 128px); width: min(430px, 29vw); opacity: 0; transform: translateY(36px); visibility: hidden; transition: opacity .4s, transform .7s var(--ease), visibility 0s .4s; }
 .tour3d__stop.is-past { transform: translateY(-36px); }
 .tour3d__stop.is-on { opacity: 1; transform: none; visibility: visible; transition: opacity .5s .12s, transform .8s var(--ease) .12s; }
 .tour3d__stop .case__title { font-size: clamp(32px, 3.25vw, 52px); line-height: 1; letter-spacing: -.035em; }
@@ -168,7 +168,7 @@ html.lab-on.intro-on .plan, body.case-open .plan { opacity: 0; pointer-events: n
   .hero__grid { display: flex; flex-direction: column; align-items: stretch; margin-top: 14px; }
   .hero__col { display: contents; }
   .hero__title { font-size: clamp(56px, 18.4vw, 120px); order: 1; }
-  .osc__slot { order: 2; min-height: 0; height: min(74vw, 46svh); margin: 0 calc(var(--gutter) * -1); }
+  .osc__slot { order: 2; min-height: 0; height: min(74vw, 46vh); height: min(74vw, 46svh); margin: 0 calc(var(--gutter) * -1); }
   .hero__lead { order: 4; margin-top: 22px; } .hero__ctas { order: 5; margin-top: 18px; }
   .dock { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 22px; min-height: 380px; }
   .dock__src { display: flex; overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scrollbar-width: none; }
@@ -177,7 +177,7 @@ html.lab-on.intro-on .plan, body.case-open .plan { opacity: 0; pointer-events: n
   .dock__set { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dock__s { grid-template-columns: 34px minmax(0, 1fr) 34px; height: 44px; } .dock__b { min-height: 44px; }
   .dock__msg { padding: 0; border: 0; height: 176px; }
-  html.lab-on .room { height: 140svh; }
+  html.lab-on .room { height: 140vh; height: 140svh; }
   html.lab-on .room__view { inset: 64px 5% 46%; }
   html.lab-on .room__in::before { width: 100%; height: 52%; background: linear-gradient(0deg, var(--bg) 76%, transparent); }
   html.lab-on .room__txt { padding-bottom: 32px; }

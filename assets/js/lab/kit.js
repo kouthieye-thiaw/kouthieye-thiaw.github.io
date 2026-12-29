@@ -4,9 +4,9 @@
    mécanique. Convention : la base de chaque objet est à y = 0.
    Un objet qui bouge porte sa fonction dans userData.tick(t, p, dt).
    ========================================================= */
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../../lib/three.module.min.js';
+import { RoundedBoxGeometry } from '../../lib/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
 export { THREE, mergeGeometries };
 
 export const C = {

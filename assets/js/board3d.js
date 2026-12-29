@@ -5,9 +5,9 @@
    Carte montée : survol = nom du composant, clic sur SW1 = redémarrage.
    mount(canvas, data, opts) → Promise<{ setProgress(p), reboot(), steps }>
    ========================================================= */
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import * as THREE from '../lib/three.module.min.js';
+import { RoomEnvironment } from '../lib/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from '../lib/addons/geometries/RoundedBoxGeometry.js';
 
 const K = 0.1;                                    // 1 unité du dessin SVG = 0,1 unité de la scène
 const EMBER = '#fd5321';
@@ -560,7 +560,7 @@ export async function mount(canvas, D, opts = {}) {
     vertexShader: `attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA;
       void main() { vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / -mv.z; }`,
     fragmentShader: `uniform vec3 uColor; uniform float uOn; varying float vA;
-      void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); a = a * a * vA * uOn;
+      void main() { float d = length(gl_PointCoord - 0.5); float a = (1.0 - smoothstep(0.0, 0.5, d)); a = a * a * vA * uOn;
         gl_FragColor = vec4(uColor * (1.4 + 2.0 * a), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

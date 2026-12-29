@@ -3,32 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kouthieye Thiaw — Portfolio GEII</title>
-  <meta name="description" content="Portfolio de Kouthieye Thiaw, étudiant en 3e année de BUT GEII (Électronique et Systèmes Embarqués) à l’IUT de Bordeaux.">
+  <title>Kouthieye Thiaw, électronique et systèmes embarqués</title>
+  <meta name="description" content="Le portfolio de Kouthieye Thiaw, en BUT GEII à Bordeaux : dix-neuf projets d’électronique et de systèmes embarqués, à visiter en 3D avec un petit robot, ou à lire.">
   <meta name="theme-color" content="#fcfbf8">
   <link rel="canonical" href="https://kouthieye-thiaw.github.io/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:site_name" content="Kouthieye Thiaw — Portfolio">
-  <meta property="og:title" content="Kouthieye Thiaw — Portfolio GEII">
-  <meta property="og:description" content="Étudiant en 3e année de BUT GEII (électronique et systèmes embarqués) à Bordeaux : projets, compétences, certifications et CV.">
+  <meta property="og:title" content="Kouthieye Thiaw : 19 projets d’électronique, à visiter en 3D">
+  <meta property="og:description" content="Un petit robot vous conduit sur ma table de travail, deux bras robotisés sortent les photos et les films. L’essentiel en 4 minutes.">
   <meta property="og:url" content="https://kouthieye-thiaw.github.io/">
-  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/og-cover.jpg">
+  <meta property="og:image" content="https://kouthieye-thiaw.github.io/assets/img/og-vogue-merry.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Kouthieye Thiaw — portfolio, BUT GEII">
+  <meta property="og:image:alt" content="Kouthieye Thiaw. Un petit robot, phares allumés, devant un oscilloscope, la nuit, à bord du Vogue Merry.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001011'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fd5321'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/lab.css">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
-  <script>document.documentElement.classList.add('js'); if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; try { if (!sessionStorage.getItem('kt-intro')) document.documentElement.classList.add('intro-on'); } catch (e) { document.documentElement.classList.add('intro-on'); }</script>
+  <link rel="stylesheet" href="assets/css/monde.css">
+  <script>
+    // à l'arrivée : la visite du Vogue Merry ; une adresse avec ancre, ou le mode lecture, mènent droit au site
+    (function (c, lis) {
+      c.add('js'); if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      var visite = !location.hash && lis('kt-mode') !== 'lecture', eco = navigator.connection && navigator.connection.saveData, js = 'assets/js/', va = function (rel, u) { var l = document.createElement('link'); l.rel = rel; l.href = u; if (rel === 'preload') l.as = 'script'; document.head.appendChild(l); };
+      if (visite) c.add('monde-on');
+      // tout ce que la page va demander part tout de suite, en parallèle : rien n'attend que le fichier d'avant soit lu
+      va('modulepreload', 'assets/lib/three.module.min.js');
+      if (visite && !eco) {
+        'monde donnees calcul chauffe regulateur scene matiere air image robot ecrans son lieux recit planche souvenirs mur portique pieces visionneuse tableau entrees epilogue voile'.split(' ').forEach(function (m) { va('modulepreload', js + 'monde/' + m + '.js'); });
+        if (window.fetch) { window.avance = {}; ['monde.json', 'monde.bin', 'relief.bin'].forEach(function (f) { avance[f] = fetch('assets/monde/' + f); avance[f].catch(function () {}); }); }
+      } else if (!visite) ['ScrollTrigger', 'lenis'].forEach(function (m) { va('preload', 'assets/lib/' + m + '.min.js'); });
+    })(document.documentElement.classList, function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } });
+  </script>
 </head>
 <body>
+
+  <!-- Le Vogue Merry, la table de travail : une visite en 3D aux commandes d'un robot de trois centimètres (assets/js/monde) -->
+  <section class="monde" id="monde" aria-label="Le Vogue Merry, une visite en 3D">
+    <canvas class="m-vue" tabindex="-1" role="application" aria-label="Le Vogue Merry, la table de travail de Kouthieye Thiaw. Flèches ou Z Q S D pour rouler, Entrée pour s’arrêter devant un objet, M pour le plan, Échap pour reculer."></canvas>
+    <div class="m-porte">
+      <canvas class="m-porte__ligne" aria-hidden="true"></canvas>
+      <p class="m-porte__nom"><span>Kouthieye</span><span>Thiaw</span></p>
+      <p class="m-porte__role">Étudiant en 3<sup>e</sup> année de BUT GEII à Bordeaux, électronique et systèmes embarqués. Mes dix-neuf projets sont posés sur cette table. Un petit robot vous y conduit, et deux bras robotisés sortent les photos et les films.</p>
+      <div class="m-porte__act">
+        <button type="button" class="m-feu"><b>Commencer la visite</b><span>l’essentiel, 4 min</span></button>
+        <button type="button" class="m-porte__long"><b>Toute l’histoire</b><span>les 19 projets, 9 min</span></button>
+        <button type="button" class="m-lien m-porte__son" aria-pressed="false">Couper le son</button>
+        <a class="m-lien m-porte__lire" href="#hero">Lire le site sans la visite</a>
+      </div>
+    </div>
+  </section>
 
   <!-- Ouverture : mise sous tension d'un oscilloscope -->
   <div class="intro" aria-hidden="true">
@@ -59,6 +85,7 @@
       <span class="nav__ind" aria-hidden="true"></span>
     </nav>
     <div class="nav__end">
+      <a href="./" class="ghost nav__monde" data-monde><span data-roll>monter à bord</span></a>
       <a href="#contact" class="btn-ember nav__cta" data-magnetic=".25"><span data-roll>me contacter</span></a>
       <button class="nav__burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span class="burger__t" aria-hidden="true"><span>menu</span><span>fermer</span></span></button>
     </div>
@@ -66,6 +93,7 @@
 
   <div class="menu" id="menu" data-lenis-prevent hidden>
     <nav aria-label="Menu mobile">
+      <a href="./" class="menu__monde" data-monde>le Vogue Merry en 3D</a>
       <a href="#profil">profil</a>
       <a href="#projets">projets</a>
       <a href="#univers">univers</a>
@@ -711,7 +739,7 @@
   <footer class="footer">
     <div class="wrap footer__row">
       <span>© 2026 Kouthieye Thiaw</span>
-      <span class="footer__mid">Électronique, rigueur et innovation.</span>
+      <span class="footer__mid">BUT GEII, électronique et systèmes embarqués, Bordeaux</span>
       <a href="#top" data-roll>retour en haut ↑</a>
     </div>
   </footer>
@@ -737,6 +765,7 @@
   <!-- Visionneuse -->
   <div class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Visionneuse d’images">
     <img class="lightbox__img" alt="">
+    <video class="lightbox__film" controls playsinline muted loop preload="none" hidden></video>
     <div class="lightbox__ui">
       <span class="mono lightbox__count">1 / 1</span>
       <span class="mono lightbox__cap"></span>
@@ -748,12 +777,11 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-  <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script src="assets/lib/gsap.min.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/pcb.js"></script>
   <script src="assets/js/univers.js"></script>
   <script src="assets/js/main.js"></script>
+  <script>if (!window.KT) document.documentElement.className = '';      // main.js illisible ou introuvable (navigateur trop ancien, coupure) : le texte du site, sans animation</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* =========================================================
    Kouthieye Thiaw — Portfolio GEII · interactions & animations
-   GSAP + ScrollTrigger + Lenis (chargés depuis un CDN).
+   GSAP + ScrollTrigger + Lenis (assets/lib, servis par le site lui-même).
    Sans eux, le site reste entièrement lisible. Avec « réduire les
    animations » (réglage fréquent sous Windows), les animations restent
    actives mais plus calmes : ni défilement à inertie, ni parallaxe,
@@ -8,22 +8,24 @@
    ========================================================= */
 (() => {
   'use strict';
+  window.KT = true;      // le navigateur sait lire ce fichier : la page peut compter dessus
 
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
   const root = document.documentElement;
   const FINE = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const HAS_GSAP = !!(window.gsap && window.ScrollTrigger);
-  const ANIM = HAS_GSAP;
+  let HAS_GSAP = !!window.gsap, ANIM = HAS_GSAP;      // ScrollTrigger et Lenis ne servent qu'à la lecture : ils arrivent avec elle (defilement)
   const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // WebGL accéléré uniquement : en rendu logiciel, la 3D ferait saccader le scroll
   const gpuOK = () => {
     try {
-      const g = document.createElement('canvas').getContext('webgl2');
-      if (!g || !HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) return false;
-      const d = g.getExtension('WEBGL_debug_renderer_info');
-      const name = d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
+      const g = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+      if (!g || !('noModule' in HTMLScriptElement.prototype)) return false;
+      // Firefox donne le nom de la carte tout de suite ; Chrome et Safari ne le disent que par cette extension
+      let name = String(g.getParameter(g.RENDERER));
+      const d = /webkit webgl/i.test(name) && g.getExtension('WEBGL_debug_renderer_info');
+      if (d) name = String(g.getParameter(d.UNMASKED_RENDERER_WEBGL));
       const lose = g.getExtension('WEBGL_lose_context');
       if (lose) lose.loseContext();
       return !/swiftshader|llvmpipe|softpipe|software/i.test(name);
@@ -31,6 +33,11 @@
   };
   const LAB = gpuOK();
   root.classList.toggle('lab-on', LAB);
+  const range = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { /* navigation privée */ } };
+
+  // le Vogue Merry tient la page tant qu'on le visite ; sans 3D, ou en économie de données, on passe à la lecture
+  const MONDE = root.classList.contains('monde-on') && LAB && !(navigator.connection && navigator.connection.saveData);
+  if (!MONDE && root.classList.contains('monde-on')) { root.classList.remove('monde-on'); let vu = null; try { vu = sessionStorage.getItem('kt-intro'); } catch (e) { /* idem */ } if (!vu) root.classList.add('intro-on'); }
 
   const P = window.PROJECTS || [];
   const UNIV = window.UNIVERS || [];
@@ -51,7 +58,6 @@
   const fmt = (v, d = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const tick = fn => HAS_GSAP ? gsap.ticker.add(fn) : (function loop() { fn(); requestAnimationFrame(loop); })();
 
-  if (HAS_GSAP) gsap.registerPlugin(ScrollTrigger);
   if (ANIM) root.classList.add('anim');
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const initialHash = location.hash;
@@ -139,8 +145,12 @@
   }
 
   /* ---------- Défilement fluide ---------- */
-  let lenis = null;
-  if (ANIM && !CALM && window.Lenis) {
+  let lenis = null, defile = null;
+  const script = f => new Promise((ok, non) => { const s = document.createElement('script'); s.src = 'assets/lib/' + f; s.onload = ok; s.onerror = () => non(new Error(f)); document.head.append(s); });
+  // les deux bibliothèques du défilement, une seule fois ; sans elles, la page reste une page
+  const defilement = () => defile ||= (HAS_GSAP ? Promise.all([script('ScrollTrigger.min.js'), script('lenis.min.js').catch(() => {})]) : Promise.reject()).then(() => gsap.registerPlugin(ScrollTrigger)).catch(() => { HAS_GSAP = ANIM = false; root.classList.remove('anim'); });
+  function inertie() {
+    if (!ANIM || CALM || !window.Lenis) return;
     lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.95, touchMultiplier: 1.4 });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(t => lenis.raf(t * 1000));
@@ -509,10 +519,33 @@
       if (HAS_GSAP) ScrollTrigger.refresh();
       return null;
     };
-    labReady = Promise.all([core, import(url('index.js'))])
+    const boot = () => Promise.all([core, import(url('index.js'))])
       .then(([scope, m]) => m.boot({ scope, P, calm: CALM, tick, open: id => openCase(id), go: h => goTo(h) }))
       .then(api => { lab = api; api.st.onDead = () => giveUp(new Error('contexte graphique perdu'), api); return api; })
       .catch(e => giveUp(e));
+    labReady = boot();
+  }
+
+  /* ---------- Le Vogue Merry : la visite à la première personne d'un robot (assets/js/monde) ---------- */
+  function monde() {
+    const hote = $('#monde');
+    $$('[data-monde]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); range('kt-mode', null); location.assign(location.pathname); }));
+    if (!MONDE) { hote.remove(); return; }
+    let visite = null, sorti = false; const fin = new AbortController();
+    // retour à la lecture : la scène libère la carte graphique, puis le site reprend à l'endroit demandé
+    // seul le choix du visiteur est retenu : après une panne ou un chargement coupé, la visite sera reproposée
+    const lire = async (ancre, panne) => {
+      if (sorti) return; sorti = true; fin.abort(); if (visite) visite.fermer(); if (!panne) range('kt-mode', 'lecture');
+      if (caseOpen) closeCase();
+      await defilement(); root.classList.remove('monde-on'); batir(); hote.remove(); await intro(); if (caseOpen) lenis && lenis.stop();
+      const t = ancre && ancre !== '#hero' && $(ancre); if (t) { lenis ? lenis.scrollTo(t, { immediate: true, force: true }) : t.scrollIntoView(); }
+      $('.nav__logo').focus({ preventScroll: true });
+    };
+    $('.m-porte__lire', hote).addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); lire('#hero'); });
+    import(new URL('assets/js/monde/monde.js', document.baseURI).href)
+      .then(m => m.ouvrir({ hote, calme: CALM, fin, dossier: id => openCase(id), lire }))
+      .then(v => { visite = v; if (sorti && v) v.fermer(); if (v && /^(localhost|127\.)/.test(location.hostname)) window.visite = v; })      // banc d'essai, en local seulement
+      .catch(e => { console.info('[Vogue Merry] indisponible, place à la lecture :', e && e.message); lire('#hero', true); });
   }
 
   /* ---------- Plan de la visite : les salles, et la visite guidée ---------- */
@@ -982,21 +1015,69 @@
         <div class="wrap case__gallery-head"><h3 class="mono">en vidéo — ${p.videos.length} séquences</h3><span class="mono">lecture automatique, sans son</span></div>
         <div class="wrap case__reels-row">${p.videos.map(reelHTML).join('')}${p.videosNote ? `<p class="case__reels-note" data-cr>${esc(p.videosNote)}</p>` : ''}</div>
       </section>` : ''}
-      ${p.images.length > 1 ? `
-      <section class="case__gallery" aria-label="Galerie">
-        <div class="wrap case__gallery-head"><h3 class="mono">galerie — ${p.images.length} images</h3><span class="mono">glisser ou cliquer →</span></div>
-        <div class="gal" data-cursor="glisser">${p.images.map(im => imgLock(im) ? `
-          <figure class="gal__item gal__item--lock"><img src="${src(imgName(im), 'sm')}" alt="Carte électronique floutée (confidentiel)" draggable="false"><span class="gal__lock mono">confidentiel</span></figure>` : imgCap(im) ? `
-          <figure class="gal__item gal__item--cap" data-lb="${openable(p).indexOf(im)}"><span class="gal__frame"><img src="${src(imgName(im), 'sm')}" alt="${esc(imgCap(im))}" draggable="false"></span><figcaption class="gal__cap mono">${esc(imgCap(im))}</figcaption></figure>` : `
-          <figure class="gal__item" data-lb="${openable(p).indexOf(im)}"><img src="${src(im, 'sm')}" alt="${esc(p.title)} — image ${openable(p).indexOf(im) + 1}" draggable="false"></figure>`).join('')}
-        </div>
-      </section>` : ''}
+      ${memHTML(p)}
       <a class="case__next" href="#projet-${next.id}" data-next="${next.id}" data-cursor="suivant">
         <span class="case__next-in">
           <span><span class="mono">projet suivant — ${pad(((i + 1) % n) + 1)} / ${pad(n)}</span><span class="case__next-title">${esc(next.title)}</span></span>
           <span class="case__next-img"><img src="${src(next.cover, 'sm')}" alt="" loading="lazy"></span>
         </span>
       </a>`;
+  }
+
+  /* tout ce qui prouve le projet, dans le même ordre que dans la visite : films, photos, schémas */
+  const court = f => f.split('/').pop().replace(/\.\w+$/, '');
+  const preuves = p => [
+    ...(p.film ? [{ film: p.film.src, i: p.film.poster, cap: p.film.label }] : []),
+    ...(p.videos || []).map(v => ({ film: v.src, i: v.poster, cap: v.label })),
+    ...p.images.map(im => ({ nom: imgName(im), i: src(imgName(im), 'sm'), full: src(imgName(im)), cap: imgCap(im), lock: imgLock(im) })),
+    ...((p.schema && p.schema.folios) || []).map(f => ({ nom: f.src, i: src(f.src, 'sm'), full: src(f.src), cap: f.cap }))
+  ].map(m => ({ ...m, n: court(m.film || m.nom) }));
+
+  /* la galerie : une liste de boutons, que deux bras présentent quand la 3D est là (monde/dossier.js) */
+  function memHTML(p) {
+    const L = preuves(p); if (L.length < 2) return '';
+    const f = L.filter(m => m.film).length, n = L.length - f;
+    return `
+      <section class="mem" data-mem aria-label="Photos, films et schémas du projet">
+        <div class="wrap mem__in">
+          <div class="mem__dit">
+            <h3 class="mono mem__h">galerie — ${n} image${n > 1 ? 's' : ''}${f ? `, ${f} film${f > 1 ? 's' : ''}` : ''}</h3>
+            <p class="mem__cap">${esc(L[0].cap || p.title)}</p>
+            <div class="mem__act">
+              <button type="button" class="circ circ--line" data-mem-d="-1" aria-label="Image précédente"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5"/></svg></button>
+              <button type="button" class="circ circ--line" data-mem-d="1" aria-label="Image suivante">${ARROW}</button>
+              <button type="button" class="pill" data-mem-o><span class="pill__icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></span><span data-roll>agrandir</span></button>
+              <span class="mono mem__n">1 sur ${L.length}</span>
+            </div>
+          </div>
+          <ul class="mem__liste">${L.map((m, k) => `<li><button type="button" class="mem__b" data-mem-k="${k}" data-n="${esc(m.n)}" aria-label="${esc(m.cap || `${p.title}, image ${k + 1}`)}"><img src="${esc(m.i)}" alt="" loading="lazy" draggable="false"></button></li>`).join('')}</ul>
+        </div>
+      </section>`;
+  }
+
+  function initMem(sec, p) {
+    const L = preuves(p), cap = $('.mem__cap', sec), num = $('.mem__n', sec), B = $$('.mem__b', sec); let i = 0, fini = false, bras = null, tc = 0;
+    const dire = k => { i = k; num.textContent = `${k + 1} sur ${L.length}`; const t = L[k].cap || p.title; clearTimeout(tc); if (cap.textContent === t) return cap.classList.remove('part'); cap.classList.add('part'); tc = setTimeout(() => { cap.textContent = t; cap.classList.remove('part'); }, ANIM ? 200 : 0); };
+    const grand = k => {
+      const O = L.filter(m => !m.lock), m = L[k]; if (m.lock) return; if (bras) bras.pause(true);
+      openLB(O.map(m => ({ full: m.full || m.i, film: m.film, alt: m.cap || p.title, cap: m.cap })), O.indexOf(m), B[k], j => { if (fini) return; const q = L.indexOf(O[j]); if (bras) { bras.pause(false); bras.prendre(O[j].n); } else dire(q); });
+    };
+    const clic = e => {
+      const b = e.target.closest('.mem__b'), d = e.target.closest('[data-mem-d]');
+      if (b) { const k = +b.dataset.memK; if (!bras || !bras.prendre(L[k].n)) grand(k); }
+      else if (d) { const s = +d.dataset.memD; if (bras) bras.voisin(s); else dire((i + s + L.length) % L.length); }
+      else if (e.target.closest('[data-mem-o]')) grand(i);
+    };
+    sec.addEventListener('click', clic);
+    const io = LAB && new IntersectionObserver(es => {
+      if (!es.some(x => x.isIntersecting)) return; io.disconnect();
+      import('./monde/dossier.js').then(m => fini ? null : m.ouvrir({
+        hote: sec, place: $('.mem__liste', sec), id: p.id, calme: CALM, boutons: Object.fromEntries(B.map(b => [b.dataset.n, b])), arrete: () => fini,
+        change: (n, _, __, legende) => { const k = L.findIndex(m => m.n === n); if (k < 0) return; if (!L[k].cap) { L[k].cap = legende; B[k].setAttribute('aria-label', legende); } dire(k); }
+      })).then(x => { if (!x) return; if (fini) x.fermer(); else bras = x; }).catch(() => {});
+    }, { root: caseScroll, rootMargin: '700px 0px' });
+    if (io) io.observe(sec);
+    return () => { fini = true; clearTimeout(tc); if (io) io.disconnect(); sec.removeEventListener('click', clic); if (bras) bras.fermer(); };
   }
 
   function renderCase(i) {
@@ -1045,8 +1126,8 @@
     caseCleanup.push(() => caseScroll.removeEventListener('scroll', onScroll));
     onScroll();
 
-    const gal = $('.gal', caseContent);
-    if (gal) caseCleanup.push(dragScroll(gal));
+    const mem = $('[data-mem]', caseContent);
+    if (mem) caseCleanup.push(initMem(mem, p));
     if (p.videos) caseCleanup.push(initReels(caseContent));
     if (p.film) caseCleanup.push(() => { const v = $('.case__film video', caseContent); if (v) v.pause(); });
     if (p.terminal) {
@@ -1106,7 +1187,8 @@
       if (HAS_GSAP) gsap.set(caseEl, { clearProps: 'all' });
       caseContent.innerHTML = '';
       document.body.classList.remove('case-open');
-      lenis && lenis.start();
+      if (!root.classList.contains('monde-on')) lenis && lenis.start();
+      dispatchEvent(new Event('kt:dossier-ferme'));
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     };
     if (ANIM) gsap.fromTo(caseEl, { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.85, ease: 'expo.inOut', onComplete: done });
@@ -1115,44 +1197,13 @@
 
   const stepCase = d => openCase(P[(caseIdx + d + P.length) % P.length].id);
 
-  function dragScroll(gal) {
-    let down = false, sx = 0, sl = 0, lastX = 0, v = 0, moved = false, raf = 0;
-    const move = e => {
-      if (!down) return;
-      const dx = e.clientX - sx;
-      if (Math.abs(dx) > 5) { moved = true; gal.classList.add('is-drag'); }
-      v = e.clientX - lastX; lastX = e.clientX;
-      gal.scrollLeft = sl - dx;
-    };
-    const up = () => {
-      if (!down) return;
-      down = false;
-      gal.classList.remove('is-drag');
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      const glide = () => { v *= 0.94; gal.scrollLeft -= v; if (Math.abs(v) > 0.4) raf = requestAnimationFrame(glide); };
-      glide();
-    };
-    const downH = e => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      e.preventDefault();
-      down = true; moved = false; sx = lastX = e.clientX; sl = gal.scrollLeft; v = 0;
-      cancelAnimationFrame(raf);
-      addEventListener('pointermove', move);
-      addEventListener('pointerup', up);
-    };
-    const clickH = e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } };
-    gal.addEventListener('pointerdown', downH);
-    gal.addEventListener('click', clickH, true);
-    return () => { up(); cancelAnimationFrame(raf); };
-  }
-
   /* ---------- Visionneuse ---------- */
-  const lb = $('.lightbox'), lbImg = $('.lightbox__img'), lbCount = $('.lightbox__count'), lbCap = $('.lightbox__cap');
-  let lbList = [], lbI = 0, lbFocus = null;
+  const lb = $('.lightbox'), lbImg = $('.lightbox__img'), lbCount = $('.lightbox__count'), lbCap = $('.lightbox__cap'), lbFilm = $('.lightbox__film');
+  let lbList = [], lbI = 0, lbFocus = null, lbFin = null;
 
-  function openLB(list, i, fromEl) {
-    lbList = list; lbI = i; lbFocus = document.activeElement;
+  // fin(i) : appelée à la fermeture, avec la dernière image regardée
+  function openLB(list, i, fromEl, fin) {
+    lbList = list; lbI = i; lbFocus = document.activeElement; lbFin = fin || null;
     $$('[data-lb-prev], [data-lb-next]', lb).forEach(btn => { btn.hidden = list.length < 2; });
     lb.hidden = false;
     lenis && lenis.stop();
@@ -1167,6 +1218,8 @@
     lbCount.textContent = `${lbI + 1} / ${lbList.length}`;
     lbImg.alt = item.alt || '';
     if (lbCap) lbCap.textContent = item.cap || '';
+    lbFilm.hidden = !item.film; lbImg.hidden = !!item.film; lbFilm.pause();
+    if (item.film) { lbFilm.poster = item.full; lbFilm.src = item.film; lbFilm.setAttribute('aria-label', item.alt || ''); lbFilm.play().catch(() => {}); if (ANIM) gsap.fromTo(lbFilm, { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' }); return; }
     lbImg.src = thumb ? thumb.currentSrc || thumb.src : item.full;
     const go = () => {
       if (ANIM && thumb) {
@@ -1188,7 +1241,8 @@
 
   function closeLB() {
     const done = () => {
-      lb.hidden = true;
+      lb.hidden = true; lbFilm.pause(); lbFilm.removeAttribute('src'); lbFilm.load();
+      if (lbFin) { const f = lbFin; lbFin = null; f(lbI); }
       if (!caseOpen) lenis && lenis.start();
       lbFocus && lbFocus.focus && lbFocus.focus({ preventScroll: true });
     };
@@ -1507,34 +1561,39 @@
   });
 
   /* ---------- Démarrage ---------- */
-  renderProjects();
-  $$('[data-split]').forEach(splitWords);
-  rollify();
-  nav();
-  themeSwitch();
-  cursor();
-  magnetic();
-  spots();
-  copy();
-  clock();
-  osc();
-  plan();
-  proximity();
-  indexList();
-  multivers();
-  reveals();
-  // les sections épinglées sont créées dans l'ordre de la page
-  circuit();
-  if (ANIM) hscroll();
-  certSheet();
-  fabrication();
-  engagement();
-  if (ANIM) {
-    scrollAnims();
-    ScrollTrigger.sort();
+  // le site de lecture. Tant que le Vogue Merry est ouvert, il ne se construit pas : ni mesuré, ni animé, et sans seconde scène 3D dans le dos de la première
+  function batir() {
+    inertie();
+    renderProjects();
+    $$('[data-split]').forEach(splitWords);
+    rollify();
+    nav();
+    themeSwitch();
+    cursor();
+    magnetic();
+    spots();
+    copy();
+    clock();
+    osc();
+    plan();
+    proximity();
+    indexList();
+    multivers();
+    reveals();
+    // les sections épinglées sont créées dans l'ordre de la page
+    circuit();
+    if (ANIM) hscroll();
+    certSheet();
+    fabrication();
+    engagement();
+    if (ANIM) {
+      scrollAnims();
+      ScrollTrigger.sort();
+    }
   }
 
-  intro().then(() => {
+  monde();
+  if (!MONDE) defilement().then(() => { batir(); return intro(); }).then(() => {
     const m = /^#projet-([\w-]+)$/.exec(initialHash);
     if (m && byId[m[1]]) Promise.race([labReady, new Promise(r => setTimeout(r, 3500))]).then(() => openCase(m[1]));
     else if (initialHash.length > 1) {
